@@ -1,0 +1,6 @@
+{
+  "name": "Sổ Nợ Thông Minh - Tạp Hoá Tiếng Hoa",
+  "description": "Ứng dụng quản lý sổ nợ, nhóm hộ gia đình và cổng thanh toán VietQR trực tuyến dành cho khách hàng.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

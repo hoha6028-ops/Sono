@@ -1,0 +1,2888 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sổ Nợ Thông Minh - Tạp Hoá Tiếng Hoa</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        clay: {
+                            bg: '#F5F2EB',
+                            surface: '#FAF8F5',
+                            sand: '#EBE5DB',
+                            sage: '#8EA885',
+                            sageLight: '#DDE7DA',
+                            teal: '#6A9E9F',
+                            tealLight: '#D4E6E7',
+                            peach: '#E08369',
+                            peachLight: '#FBE4DC',
+                            charcoal: '#2D3339',
+                            muted: '#747E86',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Thư viện phụ trợ & Tạo QR Code -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #F5F2EB;
+            color: #2D3339;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .clay-card {
+            background: #FFFFFF;
+            box-shadow: 0 14px 28px -6px rgba(138, 126, 107, 0.12), 
+                        0 4px 10px -2px rgba(138, 126, 107, 0.06),
+                        inset 0 1px 2px rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(235, 229, 219, 0.7);
+        }
+
+        .clay-inset {
+            background: #EBE5DB;
+            box-shadow: inset 0 2px 5px rgba(90, 80, 65, 0.08), 
+                        0 1px 0 rgba(255, 255, 255, 0.8);
+        }
+
+        .clay-pill-active {
+            background: #FFFFFF;
+            box-shadow: 0 4px 12px rgba(90, 80, 65, 0.1),
+                        inset 0 1px 1px #FFFFFF;
+        }
+
+        .clay-btn {
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 6px 16px -2px rgba(70, 60, 45, 0.14), 
+                        inset 0 1px 1px rgba(255, 255, 255, 0.45);
+        }
+        .clay-btn:active {
+            transform: scale(0.96);
+            box-shadow: 0 2px 6px rgba(70, 60, 45, 0.1);
+        }
+        .clay-btn:disabled {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .wave-shape-1 { border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%; }
+        .wave-shape-2 { border-radius: 60% 40% 30% 70% / 60% 30% 70% 40%; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #D8D1C5; border-radius: 9999px; }
+
+        @media print {
+            body * { visibility: hidden !important; }
+            #print-summary-section, #print-summary-section * { visibility: visible !important; }
+            #print-summary-section { 
+                position: absolute !important; 
+                left: 0 !important; 
+                top: 0 !important; 
+                width: 100% !important; 
+                display: block !important;
+                background: white !important;
+                z-index: 99999 !important;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-clay-teal selection:text-white relative overflow-x-hidden">
+
+    <!-- MÀN HÌNH ĐANG TẢI DỮ LIỆU TỪ GOOGLE SHEETS -->
+    <div id="app-loading" class="fixed inset-0 bg-[#F5F2EB]/95 backdrop-blur-sm z-[120] flex flex-col items-center justify-center transition-opacity duration-300 no-print">
+        <div class="w-16 h-16 rounded-[1.5rem] bg-[#E8EFE3] text-clay-sage font-black text-2xl flex items-center justify-center clay-card mb-4 animate-bounce">
+            TH
+        </div>
+        <p class="font-extrabold text-clay-charcoal text-base">Đang tải dữ liệu từ Google Sheets...</p>
+        <p class="text-xs text-clay-muted mt-1">Vui lòng đợi trong giây lát</p>
+    </div>
+
+    <!-- DANH SÁCH GỢI Ý TÊN GIA ĐÌNH (TỰ ĐỘNG CẬP NHẬT) -->
+    <datalist id="family-suggestions"></datalist>
+
+    <!-- KHỐI NỀN TRANG TRÍ ORGANIC PASTEL -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div class="absolute -top-24 -right-24 w-96 h-96 bg-[#E2ECE9] wave-shape-1 blur-2xl opacity-70"></div>
+        <div class="absolute top-1/3 -left-20 w-80 h-80 bg-[#E8EFE3] wave-shape-2 blur-3xl opacity-60"></div>
+        <div class="absolute -bottom-20 right-10 w-96 h-96 bg-[#FBECE6] wave-shape-1 blur-2xl opacity-60"></div>
+    </div>
+
+    <!-- TOAST THÔNG BÁO -->
+    <div id="toast-container" class="fixed top-5 right-5 z-[130] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- INPUT CHỌN FILE .ZIP -->
+    <input type="file" id="import-zip-file" accept=".zip" class="hidden" onchange="handleZipImport(event)">
+
+    <!-- ======================= KHUNG IN BIÊN BẢN (DÙNG CHUNG CHO KHÁCH LẺ & GIA ĐÌNH) ======================= -->
+    <div id="print-summary-section" class="hidden">
+        <div id="capture-area" style="width: 700px; font-family: 'Plus Jakarta Sans', Arial, sans-serif; background: #ffffff; padding: 36px 36px 32px 36px; border-radius: 28px; border: 1px solid #e8ecf1; box-sizing: border-box; color: #1e293b;">
+            
+            <!-- Header biên lai -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 22px; border-bottom: 1.5px solid #f1f5f9;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <div id="p-store-logo-box" style="width: 50px; height: 50px; border-radius: 16px; background-color: #ffffff; display: flex; align-items: center; justify-content: center; color: #0ea5e9; font-weight: 800; font-size: 20px; overflow: hidden; border: 1.5px solid #e2e8f0; flex-shrink: 0;">
+                        TH
+                    </div>
+                    <div>
+                        <h1 style="font-size: 22px; font-weight: 900; color: #0f172a; margin: 0; line-height: 1.2; letter-spacing: -0.3px;" id="p-store-title">TẠP HOÁ TIẾNG HOA</h1>
+                        <p style="font-size: 12px; color: #64748b; margin: 5px 0 0 0; line-height: 1; font-weight: 500;">Dịch vụ chu đáo • Tính toán minh bạch</p>
+                    </div>
+                </div>
+                <div style="text-align: right;">
+                    <div id="p-receipt-type-badge" style="display: inline-block; padding: 4px 12px; background-color: #e6f7f2; color: #10b981; font-weight: 800; font-size: 11px; text-transform: uppercase; border-radius: 9999px; line-height: 1.2;">
+                        Phiếu Công Nợ
+                    </div>
+                    <p style="font-size: 12px; color: #94a3b8; margin: 6px 0 0 0; font-weight: 600;" id="p-date-now"></p>
+                </div>
+            </div>
+
+            <!-- Khối thông tin khách hàng / gia đình -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px; margin-bottom: 22px; padding: 18px 22px; background-color: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0; gap: 14px;">
+                <div style="display: flex; align-items: center; gap: 16px; min-width: 0;">
+                    <div id="p-cust-avatar-box" style="width: 54px; height: 54px; border-radius: 16px; background-color: #f1f5f9; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; color: #334155; overflow: hidden; border: 1px solid #e2e8f0; flex-shrink: 0;"></div>
+                    <div style="min-width: 0;">
+                        <span id="p-cust-label" style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #94a3b8; display: block; line-height: 1; letter-spacing: 0.5px;">Khách hàng</span>
+                        <div style="font-size: 19px; font-weight: 900; color: #0f172a; margin-top: 4px; line-height: 1.2;" id="p-cust-name"></div>
+                        <div style="font-size: 12px; font-weight: 600; color: #64748b; margin-top: 3px; line-height: 1.3;" id="p-cust-phone"></div>
+                        <div style="font-size: 11px; color: #94a3b8; font-style: italic; margin-top: 2px; line-height: 1.35;" id="p-cust-address"></div>
+                    </div>
+                </div>
+                <div style="text-align: right; flex-shrink: 0;">
+                    <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #94a3b8; display: block; line-height: 1; letter-spacing: 0.5px;">Mã tham chiếu</span>
+                    <div style="font-family: monospace; font-size: 16px; font-weight: 900; color: #38bdf8; margin-top: 4px; line-height: 1.2;" id="p-cust-code"></div>
+                    <div style="font-size: 12px; color: #94a3b8; margin-top: 5px; font-weight: 600;">Trạng thái: <strong id="p-cust-status" style="color: #e11d48; font-weight: 800;">Còn dư nợ</strong></div>
+                </div>
+            </div>
+
+            <!-- Bảng công nợ chi tiết -->
+            <div style="border-radius: 20px; overflow: hidden; border: 1px solid #e2e8f0; margin-bottom: 24px;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 12px;">
+                    <thead>
+                        <tr style="background-color: #f8fafc; color: #475569; font-weight: 800; text-transform: uppercase; border-bottom: 1px solid #e2e8f0;">
+                            <th style="padding: 13px 18px; width: 22%;">Ngày</th>
+                            <th style="padding: 13px 18px; width: 38%;">Chi tiết hàng / Ghi chú</th>
+                            <th style="padding: 13px 18px; text-align: right; width: 20%;">Phát sinh (+)</th>
+                            <th style="padding: 13px 18px; text-align: right; width: 20%;">Đã trả (-)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="p-history-rows" style="color: #334155; background: #ffffff;"></tbody>
+                    <tfoot>
+                        <tr style="background-color: #ffffff; border-top: 1.5px solid #f1f5f9;">
+                            <td colspan="2" id="p-total-label" style="padding: 18px; font-size: 13px; font-weight: 800; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.5px;">
+                                Tổng nợ cần thanh toán:
+                            </td>
+                            <td colspan="2" style="padding: 18px; font-size: 26px; font-weight: 900; text-align: right; color: #be4d43; letter-spacing: -0.5px;" id="p-final-total">
+                                0đ
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Khối QR thanh toán & Chữ ký xác nhận -->
+            <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 6px;">
+                <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 20px; background-color: #ffffff; border: 1px solid #e2e8f0; width: 320px; box-sizing: border-box;">
+                    <div style="width: 96px; height: 96px; border-radius: 14px; background-color: #ffffff; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; padding: 2px; box-sizing: border-box;">
+                        <img id="p-qr-code" src="" alt="Mã QR" style="width: 100%; height: 100%; object-fit: contain; display: block;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; justify-content: center; overflow: hidden;">
+                        <div style="font-size: 10px; font-weight: 800; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.2; margin-bottom: 5px;">
+                            QUÉT VIETQR THANH TOÁN
+                        </div>
+                        <div style="font-size: 14px; font-weight: 900; color: #0f172a; line-height: 1.2; margin-bottom: 3px;" id="p-bank-name">
+                            MB
+                        </div>
+                        <div style="font-size: 12px; font-family: monospace; font-weight: 800; color: #48b8b8; line-height: 1.2; margin-bottom: 3px;">
+                            STK: <span id="p-acc-no"></span>
+                        </div>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; line-height: 1.2;" id="p-acc-name">
+                            TRAN THI HOA
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 40px; text-align: center; font-size: 13px; color: #334155; padding-right: 12px;">
+                    <div style="min-width: 115px;">
+                        <p style="font-weight: 800; color: #0f172a; margin: 0; line-height: 1.2;">Người lập phiếu</p>
+                        <div style="height: 55px;"></div>
+                        <p style="color: #94b8df; font-style: italic; font-size: 11px; margin: 0; line-height: 1.2;">(Ký & ghi họ tên)</p>
+                    </div>
+                    <div style="min-width: 115px;">
+                        <p style="font-weight: 800; color: #0f172a; margin: 0; line-height: 1.2;">Khách xác nhận</p>
+                        <div style="height: 55px;"></div>
+                        <p style="color: #94b8df; font-style: italic; font-size: 11px; margin: 0; line-height: 1.2;">(Ký & ghi họ tên)</p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ======================= MAIN UI ======================= -->
+    <div class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 pt-6 pb-36 relative z-10">
+        
+        <!-- HEADER TOP BAR -->
+        <header class="flex items-center justify-between gap-4 mb-6 no-print">
+            <div class="flex items-center gap-3.5">
+                <div id="store-logo-header" onclick="toggleModal('bank-modal')" title="Cài đặt thông tin cửa hàng" 
+                     class="w-12 h-12 rounded-[1.25rem] bg-[#E8EFE3] text-clay-sage font-black text-lg flex items-center justify-center clay-card cursor-pointer hover:rotate-3 transition-transform overflow-hidden">
+                    TH
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-clay-charcoal tracking-tight flex items-center gap-2">
+                        Tạp Hoá Tiếng Hoa
+                    </h1>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span id="sync-dot" class="w-2 h-2 rounded-full bg-clay-sage animate-pulse"></span>
+                        <p id="sync-status-text" class="text-[11px] font-bold text-clay-muted uppercase tracking-wider">Google Sheets Cloud</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="openPendingModal()" title="Duyệt thanh toán từ website khách hàng"
+                        class="relative px-3 h-10 rounded-2xl clay-card flex items-center gap-1.5 text-amber-700 font-bold text-xs hover:bg-stone-50 transition clay-btn">
+                    <span>Chờ duyệt</span>
+                    <span id="pending-badge" class="hidden px-1.5 py-0.5 rounded-full bg-clay-peach text-white text-[10px] font-black">0</span>
+                </button>
+                <button onclick="refreshFromCloud()" title="Làm mới dữ liệu từ Google Sheets" 
+                        class="w-10 h-10 rounded-2xl clay-card flex items-center justify-center text-clay-teal hover:bg-stone-50 transition clay-btn">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                </button>
+                <button onclick="toggleModal('bank-modal')" title="Cài đặt QR & Cửa hàng" 
+                        class="w-10 h-10 rounded-2xl clay-card flex items-center justify-center text-clay-muted hover:text-clay-charcoal hover:bg-stone-50 transition clay-btn">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </button>
+                <button onclick="document.getElementById('import-zip-file').click()" title="Nhập file sao lưu .ZIP" 
+                        class="w-10 h-10 rounded-2xl clay-card flex items-center justify-center text-amber-600 hover:bg-stone-50 transition clay-btn">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                </button>
+                <button onclick="exportToExcel()" title="Xuất dữ liệu Excel" 
+                        class="w-10 h-10 rounded-2xl clay-card flex items-center justify-center text-emerald-600 hover:bg-stone-50 transition clay-btn">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                </button>
+                <button id="btn-export-all-pdf" onclick="exportAllReceiptsPDF()" title="Xuất toàn bộ Phiếu Nợ (.ZIP)" 
+                        class="px-3.5 h-10 rounded-2xl bg-clay-peach text-white font-bold text-xs flex items-center gap-1.5 clay-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    <span class="hidden sm:inline">Xuất PDF</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- DASHBOARD HERO PANEL -->
+        <section class="clay-card rounded-[2.5rem] p-6 sm:p-8 mb-6 relative overflow-hidden bg-gradient-to-br from-white via-[#FAF7F2] to-[#F3EDE2] border border-white/80 no-print">
+            <div class="absolute -right-12 -bottom-16 w-52 h-52 bg-clay-tealLight rounded-full blur-xl opacity-60 pointer-events-none"></div>
+            <div class="absolute right-36 -top-12 w-44 h-44 bg-clay-sageLight rounded-full blur-lg opacity-50 pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-clay-peachLight text-clay-peach text-xs font-black tracking-wider uppercase mb-2.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-clay-peach"></span>
+                        Tổng Công Nợ Toàn Tiệm
+                    </div>
+                    <p id="grand-total" class="text-4xl sm:text-5xl font-black text-clay-charcoal tracking-tight">0đ</p>
+                    <p class="text-xs font-semibold text-clay-muted mt-1">Đồng bộ trực tiếp trên Google Sheets</p>
+                </div>
+
+                <div class="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+                    <div class="p-3.5 sm:p-4 rounded-[1.75rem] bg-white/80 backdrop-blur-sm border border-stone-200/80 shadow-sm min-w-[105px]">
+                        <span class="text-[11px] font-bold text-clay-muted uppercase tracking-wider block">Đang nợ</span>
+                        <div class="flex items-baseline gap-1 mt-1">
+                            <span id="kpi-debtors-count" class="text-2xl font-black text-clay-peach">0</span>
+                            <span class="text-xs text-clay-muted font-bold">người</span>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 sm:p-4 rounded-[1.75rem] bg-white/80 backdrop-blur-sm border border-stone-200/80 shadow-sm min-w-[105px]">
+                        <span class="text-[11px] font-bold text-clay-muted uppercase tracking-wider block">Gia đình</span>
+                        <div class="flex items-baseline gap-1 mt-1">
+                            <span id="kpi-families-count" class="text-2xl font-black text-clay-sage">0</span>
+                            <span class="text-xs text-clay-muted font-bold">hộ</span>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 sm:p-4 rounded-[1.75rem] bg-white/80 backdrop-blur-sm border border-stone-200/80 shadow-sm min-w-[105px]">
+                        <span class="text-[11px] font-bold text-clay-muted uppercase tracking-wider block">Danh bạ</span>
+                        <div class="flex items-baseline gap-1 mt-1">
+                            <span id="customer-count" class="text-2xl font-black text-clay-teal">0</span>
+                            <span class="text-xs text-clay-muted font-bold">khách</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BỘ CHUYỂN CHẾ ĐỘ XEM: THEO KHÁCH HÀNG / THEO GIA ĐÌNH -->
+        <section class="flex flex-wrap items-center justify-between gap-3 mb-5 no-print">
+            <div class="clay-inset p-1.5 rounded-full flex items-center gap-1">
+                <button onclick="setViewMode('customers')" id="tab-mode-customers"
+                        class="px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold text-clay-teal clay-pill-active transition-all flex items-center gap-2">
+                    <span>👤</span>
+                    <span>Theo Khách Hàng</span>
+                </button>
+                <button onclick="setViewMode('families')" id="tab-mode-families"
+                        class="px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold text-clay-muted hover:text-clay-charcoal transition-all flex items-center gap-2">
+                    <span>👨‍👩‍👧‍👦</span>
+                    <span>Theo Gia Đình</span>
+                    <span id="tab-family-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-clay-sageLight text-clay-sage">0</span>
+                </button>
+            </div>
+
+            <button onclick="openFamilyAssignModal('')" 
+                    class="px-4 py-2.5 rounded-full clay-card text-xs font-extrabold text-clay-teal hover:bg-white transition clay-btn flex items-center gap-1.5">
+                <span>🏠</span>
+                <span>Gộp Thành Gia Đình</span>
+            </button>
+        </section>
+
+        <!-- CONTROLS: TÌM KIẾM VÀ BỘ LỌC -->
+        <section class="space-y-4 mb-6 no-print">
+            <div class="clay-card rounded-[2rem] p-2 sm:p-2.5 flex items-center gap-3 transition-all focus-within:ring-2 focus-within:ring-clay-teal/50">
+                <div class="pl-3.5 text-clay-muted">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </div>
+                <input type="text" id="search-input" oninput="renderMainView()" placeholder="Tìm theo tên khách, tên gia đình, mã số, SĐT..." 
+                       class="w-full bg-transparent text-clay-charcoal placeholder-stone-400 font-semibold focus:outline-none text-sm sm:text-base">
+                <button onclick="clearSearch()" id="clear-search-btn" class="hidden text-stone-400 hover:text-stone-600 pr-3">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 overflow-x-auto pb-1 text-xs">
+                <div class="clay-inset p-1.5 rounded-full flex items-center gap-1 shrink-0">
+                    <button onclick="setFilter('all')" id="filter-all" class="filter-chip px-4 py-2 rounded-full font-bold text-clay-teal clay-pill-active transition-all">Tất cả</button>
+                    <button onclick="setFilter('debt')" id="filter-debt" class="filter-chip px-4 py-2 rounded-full font-bold text-clay-muted hover:text-clay-charcoal transition-all">Đang nợ</button>
+                    <button onclick="setFilter('clear')" id="filter-clear" class="filter-chip px-4 py-2 rounded-full font-bold text-clay-muted hover:text-clay-charcoal transition-all">Đã trả hết</button>
+                </div>
+
+                <div class="shrink-0 flex items-center gap-2 clay-card px-4 py-2 rounded-full text-xs font-bold text-clay-muted">
+                    <span>Xếp:</span>
+                    <select id="sort-select" onchange="renderMainView()" class="bg-transparent font-extrabold text-clay-charcoal focus:outline-none cursor-pointer">
+                        <option value="debt-desc">Nợ nhiều nhất</option>
+                        <option value="debt-asc">Nợ ít nhất</option>
+                        <option value="name-asc">Tên (A-Z)</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <!-- DANH SÁCH KHÁCH HÀNG HOẶC GIA ĐÌNH -->
+        <main class="space-y-3.5 no-print" id="customer-list"></main>
+
+        <div id="empty-state" class="hidden text-center py-14 px-4">
+            <div class="w-20 h-20 mx-auto rounded-[2rem] bg-white clay-card flex items-center justify-center text-clay-muted mb-4">
+                <svg class="w-9 h-9 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            </div>
+            <h4 id="empty-state-title" class="font-extrabold text-clay-charcoal text-base">Không tìm thấy khách hàng nào</h4>
+            <p id="empty-state-desc" class="text-xs text-clay-muted mt-1 max-w-xs mx-auto">Hãy thêm người mới hoặc điều chỉnh lại bộ lọc tìm kiếm.</p>
+            <button id="empty-family-btn" onclick="openFamilyAssignModal('')" class="hidden mt-4 px-5 py-2.5 rounded-full bg-clay-teal text-white font-bold text-xs clay-btn">
+                + Tạo Nhóm Gia Đình Ngay
+            </button>
+        </div>
+    </div>
+
+    <!-- NÚT THÊM KHÁCH NỔI -->
+    <div class="fixed bottom-6 right-6 z-40 no-print">
+        <button onclick="toggleModal('customer-modal')" 
+                class="flex items-center gap-2.5 bg-clay-teal hover:bg-[#5a8c8d] text-white pl-4 pr-6 py-4 rounded-full shadow-lg shadow-clay-teal/30 clay-btn font-extrabold text-sm tracking-wide">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4"/></svg>
+            <span>Thêm Khách Mới</span>
+        </button>
+    </div>
+
+    <!-- ======================= SLIDE OVER 1: CHI TIẾT KHÁCH HÀNG LẺ ======================= -->
+    <div id="detail-view" class="hidden fixed inset-0 bg-[#35332F]/40 backdrop-blur-sm z-50 no-print transition-all">
+        <div class="fixed inset-y-0 right-0 w-full max-w-lg bg-[#FAF8F5] shadow-2xl flex flex-col justify-between overflow-hidden">
+            
+            <div class="p-5 bg-white border-b border-stone-200/80 flex items-center justify-between">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="closeDetail()" class="p-2.5 rounded-2xl clay-inset text-clay-charcoal transition active:scale-90 shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div id="detail-avatar-box" class="w-12 h-12 rounded-[1.25rem] bg-[#E8EFE3] overflow-hidden flex items-center justify-center font-black text-clay-sage border border-stone-200 shrink-0"></div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h2 id="detail-name" class="font-extrabold text-lg text-clay-charcoal leading-tight truncate"></h2>
+                            <button onclick="openEditCustomerModal()" title="Sửa thông tin" class="text-clay-teal hover:text-clay-charcoal p-1 shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
+                            <span id="detail-code" class="text-[10px] font-mono font-bold text-clay-teal bg-clay-tealLight px-2 py-0.5 rounded-md"></span>
+                            <button id="detail-family-chip" onclick="jumpToCustomerFamily()" class="hidden text-[10px] font-extrabold text-clay-sage bg-clay-sageLight px-2 py-0.5 rounded-md hover:opacity-80"></button>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="btn-print-receipt" onclick="printSummaryReceipt()" 
+                        class="bg-clay-charcoal hover:bg-black text-white px-4 py-2.5 rounded-full text-xs font-bold clay-btn flex items-center gap-2 shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <span>In Phiếu</span>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                <div class="clay-card rounded-[2rem] p-6 bg-gradient-to-br from-white to-[#F9F6F0] flex justify-between items-center relative overflow-hidden">
+                    <div>
+                        <span class="text-xs font-bold text-clay-muted uppercase tracking-wider">Dư nợ hiện hành</span>
+                        <p id="detail-balance" class="text-3xl sm:text-4xl font-black mt-1 text-clay-peach">0đ</p>
+                    </div>
+                    <div class="text-right space-y-1">
+                        <p id="detail-phone" class="font-bold text-xs sm:text-sm text-clay-charcoal"></p>
+                        <p id="detail-address" class="text-[11px] text-clay-muted italic max-w-[170px] truncate"></p>
+                    </div>
+                </div>
+
+                <div class="clay-card rounded-[1.5rem] p-4 flex flex-wrap items-center justify-between gap-2 bg-white">
+                    <span class="text-xs font-extrabold text-clay-teal">Link xem nợ &amp; trả tiền online:</span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="copyCustomerPortalLink()" class="px-3 py-1.5 rounded-full bg-clay-tealLight text-clay-teal text-xs font-bold clay-btn">Sao chép link</button>
+                        <button onclick="openCustomerPortalLink()" class="px-3 py-1.5 rounded-full bg-stone-100 text-clay-charcoal text-xs font-bold">Mở trang khách</button>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center px-1">
+                    <div class="flex items-center gap-2">
+                        <h3 class="font-extrabold text-clay-charcoal uppercase text-xs tracking-wider">Lịch Sử Giao Dịch</h3>
+                        <span id="history-badge-count" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700">0</span>
+                    </div>
+                    <button onclick="deleteCustomer()" class="text-clay-peach hover:underline text-xs font-bold transition">
+                        Xoá hồ sơ này
+                    </button>
+                </div>
+
+                <div id="detail-history" class="space-y-3 pb-6"></div>
+            </div>
+
+            <div class="p-5 bg-white border-t border-stone-200/80 grid grid-cols-2 gap-3.5">
+                <button onclick="openTransactionModal('chi')" 
+                        class="flex items-center justify-center gap-2 bg-clay-sage hover:bg-[#7e9976] text-white py-3.5 rounded-full font-extrabold text-sm clay-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
+                    <span>THU TIỀN (-)</span>
+                </button>
+                <button onclick="openTransactionModal('thu')" 
+                        class="flex items-center justify-center gap-2 bg-clay-peach hover:bg-[#d47459] text-white py-3.5 rounded-full font-extrabold text-sm clay-btn">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
+                    <span>GHI NỢ (+)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================= SLIDE OVER 2: CHI TIẾT NỢ GIA ĐÌNH (3 CẤP) ======================= -->
+    <div id="family-detail-view" class="hidden fixed inset-0 bg-[#35332F]/40 backdrop-blur-sm z-50 no-print transition-all">
+        <div class="fixed inset-y-0 right-0 w-full max-w-2xl bg-[#FAF8F5] shadow-2xl flex flex-col justify-between overflow-hidden">
+            
+            <!-- Header -->
+            <div class="p-4 sm:p-5 bg-white border-b border-stone-200/80 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="closeFamilyDetail()" class="p-2.5 rounded-2xl clay-inset text-clay-charcoal transition active:scale-90 shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+                    </button>
+                    <div class="w-11 h-11 rounded-[1.15rem] bg-clay-sageLight text-clay-sage flex items-center justify-center text-xl shrink-0">
+                        🏠
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                            <h2 id="fam-detail-name" class="font-extrabold text-base sm:text-lg text-clay-charcoal leading-tight truncate"></h2>
+                            <button onclick="renameCurrentFamily()" title="Đổi tên gia đình" class="text-clay-teal hover:text-clay-charcoal p-1 shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                            </button>
+                        </div>
+                        <span id="fam-detail-subtitle" class="text-[11px] font-bold text-clay-muted"></span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="btn-print-fam-receipt" onclick="printFamilyReceipt()" 
+                            class="bg-clay-charcoal hover:bg-black text-white px-3.5 py-2 rounded-full text-xs font-bold clay-btn flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                        <span class="hidden sm:inline">In Phiếu</span>
+                    </button>
+                    <button id="btn-pdf-fam-receipt" onclick="exportSingleFamilyPDF()" 
+                            class="bg-clay-peach hover:bg-[#d47459] text-white px-3.5 py-2 rounded-full text-xs font-bold clay-btn flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        <span>Tải PDF</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Body -->
+            <div class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+                
+                <!-- CẤP 1: TỔNG NỢ GIA ĐÌNH -->
+                <div class="clay-card rounded-[2rem] p-5 sm:p-6 bg-gradient-to-br from-white via-[#FAF7F2] to-[#FBECE6]/50">
+                    <div class="flex flex-wrap justify-between items-start gap-4">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-clay-peachLight text-clay-peach text-[10px] font-black uppercase tracking-wider">
+                                Tổng Công Nợ Cả Gia Đình
+                            </span>
+                            <p id="fam-detail-balance" class="text-3xl sm:text-4xl font-black mt-2 text-clay-peach tracking-tight">0đ</p>
+                        </div>
+                        <button onclick="openFamilyAssignModal(currentFamilyName)" 
+                                class="px-4 py-2 rounded-full bg-white text-clay-teal border border-stone-200 text-xs font-extrabold clay-btn">
+                            + Thêm / Bớt thành viên
+                        </button>
+                    </div>
+
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-stone-200/70">
+                        <span class="text-xs font-extrabold text-clay-teal">Link xem nợ cả gia đình:</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="copyFamilyPortalLink()" class="px-3 py-1.5 rounded-full bg-clay-tealLight text-clay-teal text-xs font-bold clay-btn">Sao chép link hộ</button>
+                            <button onclick="openFamilyPortalLink()" class="px-3 py-1.5 rounded-full bg-stone-100 text-clay-charcoal text-xs font-bold">Mở trang hộ</button>
+                        </div>
+                    </div>
+
+                    <!-- CẤP 2 TÓM TẮT: AI ĐANG NỢ BAO NHIÊU TRONG TỔNG NỢ ĐÓ -->
+                    <div class="mt-5 pt-4 border-t border-stone-200/70">
+                        <span class="text-[11px] font-extrabold text-clay-muted uppercase tracking-wider block mb-2.5">
+                            Phân bổ nợ theo từng thành viên
+                        </span>
+                        <div id="fam-member-summary-pills" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- CẤP 3: CHI TIẾT TỪNG THÀNH VIÊN ĐÃ NỢ NHỮNG GÌ -->
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="font-extrabold text-clay-charcoal uppercase text-xs tracking-wider">
+                        Chi Tiết Món Nợ Của Từng Thành Viên
+                    </h3>
+                    <span id="fam-total-tx-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700">0 giao dịch</span>
+                </div>
+
+                <div id="fam-members-breakdown" class="space-y-4 pb-8"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: GỘP KHÁCH HÀNG VÀO GIA ĐÌNH -->
+    <div id="family-assign-modal" class="hidden fixed inset-0 bg-[#35332F]/50 backdrop-blur-sm flex items-center justify-center z-[76] p-4 no-print">
+        <div class="clay-card bg-[#FAF8F5] w-full max-w-lg rounded-[2.5rem] p-6 sm:p-8 max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h3 class="text-lg font-black text-clay-charcoal">Gộp Khách Vào Gia Đình</h3>
+                    <p class="text-xs text-clay-muted">Chọn tên gia đình và đánh dấu các thành viên chung hộ</p>
+                </div>
+                <button onclick="toggleModal('family-assign-modal')" class="w-8 h-8 rounded-full clay-inset flex items-center justify-center text-clay-muted hover:text-clay-charcoal">✕</button>
+            </div>
+
+            <div class="space-y-3 mb-4">
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1 ml-1">Tên Gia Đình *</label>
+                    <input type="text" id="assign-family-name" list="family-suggestions" placeholder="Ví dụ: Nhà Chú Ba, Gia đình Cô Lan..." 
+                           class="w-full clay-inset rounded-2xl p-3.5 text-sm font-bold text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <input type="text" id="assign-member-search" oninput="renderFamilyAssignList()" placeholder="Tìm nhanh tên khách để tick chọn..." 
+                           class="w-full clay-card rounded-2xl px-4 py-2.5 text-xs font-semibold text-clay-charcoal focus:outline-none">
+                </div>
+            </div>
+
+            <div id="family-assign-list" class="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[180px] max-h-[340px]"></div>
+
+            <div class="mt-6 flex gap-3">
+                <button onclick="toggleModal('family-assign-modal')" class="w-1/3 py-3.5 rounded-full font-bold text-sm bg-stone-200 hover:bg-stone-300 text-clay-charcoal transition">Huỷ</button>
+                <button id="btn-save-family-assign" onclick="saveFamilyAssignment()" class="w-2/3 py-3.5 rounded-full font-extrabold text-sm bg-clay-teal hover:bg-[#5a8c8d] text-white clay-btn transition">Lưu Nhóm Gia Đình</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: THÊM KHÁCH HÀNG -->
+    <div id="customer-modal" class="hidden fixed inset-0 bg-[#35332F]/50 backdrop-blur-sm flex items-center justify-center z-[70] p-4 no-print">
+        <div class="clay-card bg-[#FAF8F5] w-full max-w-md rounded-[2.5rem] p-6 sm:p-8 transition-all max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-lg font-black text-clay-charcoal">Thêm Khách Hàng</h3>
+                <button onclick="toggleModal('customer-modal')" class="w-8 h-8 rounded-full clay-inset flex items-center justify-center text-clay-muted hover:text-clay-charcoal">✕</button>
+            </div>
+
+            <div class="flex flex-col items-center justify-center mb-6">
+                <div class="relative group cursor-pointer" onclick="document.getElementById('new-cust-avatar-input').click()">
+                    <div id="new-cust-avatar-preview" class="w-20 h-20 rounded-[1.75rem] bg-[#E8EFE3] border-2 border-dashed border-clay-sage flex items-center justify-center text-clay-sage font-bold overflow-hidden shadow-inner">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    </div>
+                    <div class="absolute inset-0 bg-black/40 rounded-[1.75rem] flex items-center justify-center opacity-0 group-hover:opacity-100 transition text-white text-[11px] font-bold">
+                        Đổi ảnh
+                    </div>
+                </div>
+                <input type="file" id="new-cust-avatar-input" accept="image/*" class="hidden" onchange="handleCustomerAvatarUpload(event, 'new')">
+                <button type="button" onclick="document.getElementById('new-cust-avatar-input').click()" class="text-xs text-clay-teal font-extrabold mt-2 hover:underline">Chọn ảnh đại diện</button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Tên khách hàng *</label>
+                    <input type="text" id="new-cust-name" placeholder="Ví dụ: Anh Ba Bình, Cô Lan..." class="w-full clay-inset rounded-2xl p-3.5 text-sm font-semibold text-clay-charcoal focus:bg-white focus:outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Thuộc Gia Đình / Hộ (Không bắt buộc)</label>
+                    <input type="text" id="new-cust-family" list="family-suggestions" placeholder="Ví dụ: Nhà Chú Ba, Hộ Cô Lan..." class="w-full clay-inset rounded-2xl p-3.5 text-sm font-semibold text-clay-charcoal focus:bg-white focus:outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Số điện thoại</label>
+                    <input type="tel" id="new-cust-phone" placeholder="09xxxxxxxx" class="w-full clay-inset rounded-2xl p-3.5 text-sm font-semibold text-clay-charcoal focus:bg-white focus:outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Địa chỉ</label>
+                    <input type="text" id="new-cust-address" placeholder="Xóm, thôn, ngõ ngách..." class="w-full clay-inset rounded-2xl p-3.5 text-sm font-semibold text-clay-charcoal focus:bg-white focus:outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Ghi chú thêm</label>
+                    <input type="text" id="new-cust-note" placeholder="Thông tin bổ sung..." class="w-full clay-inset rounded-2xl p-3.5 text-sm font-semibold text-clay-charcoal focus:bg-white focus:outline-none transition">
+                </div>
+            </div>
+
+            <div class="mt-8 flex gap-3">
+                <button onclick="toggleModal('customer-modal')" class="w-1/3 py-3.5 rounded-full font-bold text-sm bg-stone-200 hover:bg-stone-300 text-clay-charcoal transition">Huỷ</button>
+                <button id="btn-add-customer" onclick="addCustomer()" class="w-2/3 py-3.5 rounded-full font-extrabold text-sm bg-clay-teal hover:bg-[#5a8c8d] text-white clay-btn transition">Lưu Hồ Sơ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SỬA KHÁCH HÀNG -->
+    <div id="edit-customer-modal" class="hidden fixed inset-0 bg-[#35332F]/50 backdrop-blur-sm flex items-center justify-center z-[75] p-4 no-print">
+        <div class="clay-card bg-[#FAF8F5] w-full max-w-md rounded-[2.5rem] p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
+            <h3 class="text-lg font-black text-clay-charcoal mb-5">Sửa Khách Hàng</h3>
+            
+            <div class="flex flex-col items-center justify-center mb-6">
+                <div class="relative group cursor-pointer" onclick="document.getElementById('edit-cust-avatar-input').click()">
+                    <div id="edit-cust-avatar-preview" class="w-20 h-20 rounded-[1.75rem] bg-stone-200 border-2 border-dashed border-stone-300 flex items-center justify-center text-clay-muted font-bold overflow-hidden shadow-inner"></div>
+                    <div class="absolute inset-0 bg-black/40 rounded-[1.75rem] flex items-center justify-center opacity-0 group-hover:opacity-100 transition text-white text-xs font-bold">
+                        Đổi ảnh
+                    </div>
+                </div>
+                <input type="file" id="edit-cust-avatar-input" accept="image/*" class="hidden" onchange="handleCustomerAvatarUpload(event, 'edit')">
+                <div class="flex gap-3 mt-2">
+                    <button type="button" onclick="document.getElementById('edit-cust-avatar-input').click()" class="text-xs text-clay-teal font-extrabold hover:underline">Đổi ảnh</button>
+                    <span class="text-stone-300 text-xs">•</span>
+                    <button type="button" onclick="removeCustomerAvatar()" class="text-xs text-clay-peach font-extrabold hover:underline">Xoá ảnh</button>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Tên khách hàng *</label>
+                    <input type="text" id="edit-cust-name" class="w-full clay-inset rounded-2xl p-3.5 font-bold text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Thuộc Gia Đình / Hộ (Để trống nếu tách hộ)</label>
+                    <input type="text" id="edit-cust-family" list="family-suggestions" placeholder="Tên gia đình..." class="w-full clay-inset rounded-2xl p-3.5 font-semibold text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Số điện thoại</label>
+                    <input type="tel" id="edit-cust-phone" class="w-full clay-inset rounded-2xl p-3.5 font-semibold text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Địa chỉ</label>
+                    <input type="text" id="edit-cust-address" class="w-full clay-inset rounded-2xl p-3.5 font-semibold text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+            </div>
+            <div class="mt-8 flex gap-3">
+                <button onclick="toggleModal('edit-customer-modal')" class="w-1/3 py-3.5 bg-stone-200 hover:bg-stone-300 text-clay-charcoal font-bold rounded-full text-sm transition">Đóng</button>
+                <button id="btn-update-customer" onclick="updateCustomer()" class="w-2/3 py-3.5 bg-clay-teal hover:bg-[#5a8c8d] text-white font-extrabold rounded-full text-sm clay-btn transition">Lưu Thay Đổi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: GIAO DỊCH -->
+    <div id="transaction-modal" class="hidden fixed inset-0 bg-[#35332F]/50 backdrop-blur-sm flex items-end sm:items-center justify-center z-[80] p-0 sm:p-4 no-print">
+        <div class="clay-card bg-[#FAF8F5] w-full max-w-md rounded-t-[3rem] sm:rounded-[2.5rem] p-6 sm:p-8 transition-all">
+            <div class="w-12 h-1.5 bg-stone-300 rounded-full mx-auto mb-5 sm:hidden"></div>
+            
+            <div class="text-center mb-6">
+                <span id="trans-badge" class="px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider inline-block"></span>
+                <p id="trans-target-name" class="text-xs font-extrabold text-clay-muted mt-2"></p>
+                <div class="relative mt-3">
+                    <input type="text" id="trans-amount" oninput="formatCurrencyInput(this)" placeholder="0" 
+                           class="w-full text-center text-4xl sm:text-5xl font-black text-clay-charcoal bg-transparent focus:outline-none tracking-tight">
+                    <span class="block text-xs font-bold text-clay-muted uppercase tracking-widest mt-1">Việt Nam Đồng (VND)</span>
+                </div>
+            </div>
+
+            <div class="space-y-4 mb-6">
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Nội dung / Mặt hàng</label>
+                    <input type="text" id="trans-note" placeholder="Bia, nước ngọt, mì tôm, đường cát..." class="w-full clay-inset rounded-2xl p-3.5 text-sm font-semibold text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1.5 ml-1">Ngày ghi nhận</label>
+                    <input type="date" id="trans-date" class="w-full clay-inset rounded-2xl p-3.5 text-sm font-bold text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button onclick="toggleModal('transaction-modal')" class="w-1/3 py-4 rounded-full font-bold text-sm bg-stone-200 hover:bg-stone-300 text-clay-charcoal transition">Huỷ</button>
+                <button id="btn-save-trans" onclick="saveTransaction()" class="w-2/3 py-4 rounded-full font-extrabold text-sm text-white clay-btn transition">Xác Nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CÀI ĐẶT CỬA HÀNG & VIETQR -->
+    <div id="bank-modal" class="hidden fixed inset-0 bg-[#35332F]/50 backdrop-blur-sm flex items-center justify-center z-[80] p-4 no-print">
+        <div class="clay-card bg-[#FAF8F5] w-full max-w-md rounded-[2.5rem] p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-clay-tealLight text-clay-teal flex items-center justify-center font-bold text-xl">
+                        ⚙️
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-black text-clay-charcoal">Cài Đặt Cửa Hàng</h3>
+                        <p class="text-xs text-clay-muted">Logo hiển thị & cấu hình VietQR</p>
+                    </div>
+                </div>
+                <a id="open-sheet-link" href="#" target="_blank" class="hidden px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold hover:bg-emerald-200 transition">
+                    Mở Sheet ↗
+                </a>
+            </div>
+
+            <div class="clay-inset p-4 rounded-[1.75rem] mb-6 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div id="store-logo-preview" class="w-14 h-14 rounded-2xl bg-[#E8EFE3] text-clay-sage flex items-center justify-center font-black text-lg overflow-hidden border border-stone-200 shrink-0">
+                        TH
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-clay-charcoal">Logo cửa hàng</p>
+                        <p class="text-[10px] text-clay-muted">In trên phiếu công nợ</p>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1 items-end">
+                    <button type="button" onclick="document.getElementById('store-logo-input').click()" class="px-3.5 py-1.5 bg-white text-clay-teal text-xs font-bold rounded-full clay-btn">Chọn ảnh</button>
+                    <button type="button" onclick="removeStoreLogo()" class="text-[10px] text-clay-peach font-bold hover:underline pr-1">Xoá logo</button>
+                    <input type="file" id="store-logo-input" accept="image/*" class="hidden" onchange="handleStoreLogoUpload(event)">
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1 ml-1">Ngân hàng nhận tiền</label>
+                    <input type="text" id="bank-id" list="vietqr-bank-list" oninput="updateBankHint()" placeholder="Chọn hoặc gõ: MB, VCB, TCB, BIDV..." class="w-full clay-inset rounded-2xl p-3.5 text-sm font-bold uppercase text-clay-charcoal focus:bg-white focus:outline-none">
+                    <datalist id="vietqr-bank-list">
+                        <option value="MB">MB Bank - Quân Đội (970422)</option>
+                        <option value="VCB">Vietcombank (970436)</option>
+                        <option value="TCB">Techcombank (970407)</option>
+                        <option value="ICB">VietinBank (970415)</option>
+                        <option value="BIDV">BIDV (970418)</option>
+                        <option value="VBA">Agribank (970405)</option>
+                        <option value="ACB">ACB - Á Châu (970416)</option>
+                        <option value="VPB">VPBank (970432)</option>
+                        <option value="TPB">TPBank (970423)</option>
+                        <option value="STB">Sacombank (970403)</option>
+                        <option value="VIB">VIB - Quốc Tế (970441)</option>
+                        <option value="SHB">SHB (970443)</option>
+                        <option value="HDB">HDBank (970437)</option>
+                        <option value="MSB">MSB - Hàng Hải (970426)</option>
+                        <option value="OCB">OCB - Phương Đông (970448)</option>
+                        <option value="LPB">LPBank - Lộc Phát (970449)</option>
+                        <option value="SEAB">SeABank (970440)</option>
+                        <option value="EIB">Eximbank (970431)</option>
+                        <option value="ABB">ABBANK (970425)</option>
+                        <option value="NAB">Nam A Bank (970428)</option>
+                        <option value="BAB">Bac A Bank (970409)</option>
+                        <option value="KLB">KienlongBank (970452)</option>
+                        <option value="CAKE">CAKE by VPBank (546034)</option>
+                        <option value="TIMO">Timo by BVBank (963388)</option>
+                    </datalist>
+                    <span id="bank-bin-hint" class="text-[11px] font-semibold text-clay-teal ml-2 mt-1 block"></span>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1 ml-1">Số tài khoản</label>
+                    <input type="text" id="bank-no" placeholder="Số tài khoản nhận tiền..." class="w-full clay-inset rounded-2xl p-3.5 text-sm font-mono font-bold text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-clay-muted uppercase mb-1 ml-1">Tên chủ tài khoản (Không dấu)</label>
+                    <input type="text" id="bank-name" placeholder="TRAN THI HOA" class="w-full clay-inset rounded-2xl p-3.5 text-sm font-bold uppercase text-clay-charcoal focus:bg-white focus:outline-none">
+                </div>
+                <div class="pt-3 border-t border-stone-200 space-y-3">
+                    <p class="text-xs font-black text-clay-charcoal uppercase">Kết nối Website Khách Hàng</p>
+                    <div>
+                        <label class="block text-xs font-bold text-clay-muted uppercase mb-1 ml-1">Link Website Khách Hàng Xem Nợ</label>
+                        <input type="url" id="cfg-customer-web-url" placeholder="https://..." class="w-full clay-inset rounded-2xl p-3 text-xs font-semibold text-clay-charcoal focus:bg-white focus:outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-bold text-clay-muted uppercase mb-1 ml-1">Tên cửa hàng</label>
+                            <input type="text" id="cfg-store-name" placeholder="Tạp Hoá Tiếng Hoa" class="w-full clay-inset rounded-2xl p-3 text-xs font-bold text-clay-charcoal focus:bg-white focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-clay-muted uppercase mb-1 ml-1">SĐT / Zalo</label>
+                            <input type="tel" id="cfg-store-phone" placeholder="0396038575" class="w-full clay-inset rounded-2xl p-3 text-xs font-bold text-clay-charcoal focus:bg-white focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-clay-muted uppercase mb-1 ml-1">Địa chỉ cửa hàng</label>
+                        <input type="text" id="cfg-store-address" placeholder="Thôn Quế Phú..." class="w-full clay-inset rounded-2xl p-3 text-xs font-semibold text-clay-charcoal focus:bg-white focus:outline-none">
+                    </div>
+                    <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-white border border-stone-200 cursor-pointer">
+                        <input type="checkbox" id="cfg-auto-approve" class="mt-0.5">
+                        <span class="text-[11px] font-bold text-clay-charcoal">Tự động gạch nợ ngay khi khách bấm "Tôi đã chuyển khoản xong" trên web</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="mt-8 flex gap-3">
+                <button onclick="toggleModal('bank-modal')" class="w-1/3 py-3.5 rounded-full font-bold text-sm bg-stone-200 hover:bg-stone-300 text-clay-charcoal transition">Đóng</button>
+                <button id="btn-save-bank" onclick="saveBankSettings()" class="w-2/3 py-3.5 rounded-full font-extrabold text-sm bg-clay-teal hover:bg-[#5a8c8d] text-white clay-btn transition">Lưu Cấu Hình</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: DUYỆT THANH TOÁN TỪ WEBSITE KHÁCH HÀNG -->
+    <div id="pending-payments-modal" class="hidden fixed inset-0 bg-[#35332F]/50 backdrop-blur-sm flex items-center justify-center z-[85] p-4 no-print">
+        <div class="clay-card bg-[#FAF8F5] w-full max-w-lg rounded-[2.5rem] p-6 sm:p-8 max-h-[88vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <div>
+                    <h3 class="text-lg font-black text-clay-charcoal">Khách Báo Đã Thanh Toán</h3>
+                    <p class="text-xs text-clay-muted">Đối chiếu chuyển khoản và bấm xác nhận để gạch nợ trên Sheet</p>
+                </div>
+                <button onclick="toggleModal('pending-payments-modal')" class="w-8 h-8 rounded-full clay-inset flex items-center justify-center text-clay-muted">✕</button>
+            </div>
+            <div id="pending-payments-list" class="flex-1 overflow-y-auto space-y-3 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ======================= JAVASCRIPT ======================= -->
+    <script>
+        let customers = [];
+        let bankInfo = { id: 'MB', no: 'VQRQADSEP1971', name: 'TRAN THI HOA' };
+        let storeLogo = '';
+        let storeSettings = {
+            storeName: 'Tạp Hoá Tiếng Hoa',
+            storePhone: '0396038575',
+            storeAddress: 'Thôn Quế Phú, Xã Xuân Phú, TP Đà Nẵng',
+            customerWebUrl: '',
+            autoApproveWeb: false
+        };
+        let pendingPayments = [];
+        
+        let currentCustomerId = null;
+        let currentFamilyName = null;
+        let currentTransType = 'thu';
+        let currentFilter = 'all';
+        let currentViewMode = 'customers'; // 'customers' | 'families'
+
+        let tempNewCustAvatar = '';
+        let tempEditCustAvatar = '';
+        let selectedAssignIds = new Set();
+
+        function runGas(funcName, ...args) {
+            return new Promise((resolve, reject) => {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                    reject(new Error('Không tìm thấy môi trường Google Apps Script!'));
+                    return;
+                }
+                setSyncStatus(true);
+                google.script.run
+                    .withSuccessHandler((res) => {
+                        setSyncStatus(false);
+                        resolve(res);
+                    })
+                    .withFailureHandler((err) => {
+                        setSyncStatus(false, true);
+                        reject(err);
+                    })[funcName](...args);
+            });
+        }
+
+        function setSyncStatus(isSyncing, isError = false) {
+            const dot = document.getElementById('sync-dot');
+            const text = document.getElementById('sync-status-text');
+            if (!dot || !text) return;
+
+            if (isError) {
+                dot.className = 'w-2 h-2 rounded-full bg-clay-peach';
+                text.innerText = 'Lỗi đồng bộ Sheet';
+            } else if (isSyncing) {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-ping';
+                text.innerText = 'Đang lưu Google Sheets...';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-clay-sage animate-pulse';
+                text.innerText = 'Đã đồng bộ Google Sheets';
+            }
+        }
+
+        async function loadInitialData(showSpinner = true) {
+            const loadingOverlay = document.getElementById('app-loading');
+            if (showSpinner) loadingOverlay.classList.remove('hidden', 'opacity-0');
+
+            try {
+                const data = await runGas('getInitialData');
+                customers = data.customers || [];
+                bankInfo = data.bankInfo || bankInfo;
+                storeLogo = data.storeLogo || '';
+                storeSettings = data.storeSettings || storeSettings;
+                pendingPayments = data.pendingPayments || [];
+
+                if (data.sheetUrl) {
+                    const sheetLink = document.getElementById('open-sheet-link');
+                    sheetLink.href = data.sheetUrl;
+                    sheetLink.classList.remove('hidden');
+                }
+
+                document.getElementById('bank-id').value = bankInfo.id || '';
+                document.getElementById('bank-no').value = bankInfo.no || '';
+                document.getElementById('bank-name').value = bankInfo.name || '';
+                document.getElementById('cfg-customer-web-url').value = storeSettings.customerWebUrl || '';
+                document.getElementById('cfg-store-name').value = storeSettings.storeName || '';
+                document.getElementById('cfg-store-phone').value = storeSettings.storePhone || '';
+                document.getElementById('cfg-store-address').value = storeSettings.storeAddress || '';
+                document.getElementById('cfg-auto-approve').checked = !!storeSettings.autoApproveWeb;
+                updateBankHint();
+                updatePendingBadge();
+
+                renderStoreLogo();
+                updateFamilyDatalist();
+                renderMainView();
+
+                if (!document.getElementById('detail-view').classList.contains('hidden') && currentCustomerId) {
+                    const stillExists = customers.find(x => String(x.id) === String(currentCustomerId));
+                    if (stillExists) openDetail(currentCustomerId);
+                    else closeDetail();
+                }
+                if (!document.getElementById('family-detail-view').classList.contains('hidden') && currentFamilyName) {
+                    const groups = buildFamilyGroups();
+                    const famStillExists = groups.find(f => f.name.toLowerCase() === currentFamilyName.toLowerCase());
+                    if (famStillExists) openFamilyDetail(famStillExists.name);
+                    else closeFamilyDetail();
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi tải dữ liệu: ' + (err.message || err), 'error');
+            } finally {
+                loadingOverlay.classList.add('opacity-0');
+                setTimeout(() => loadingOverlay.classList.add('hidden'), 300);
+            }
+        }
+
+        async function refreshFromCloud() {
+            showToast('Đang tải lại từ Google Sheets...', 'info');
+            await loadInitialData(false);
+            showToast('Dữ liệu đã được cập nhật mới nhất!', 'success');
+        }
+
+        function compressImage(file, maxSize = 160, quality = 0.72) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > height) {
+                            if (width > maxSize) {
+                                height = Math.round((height * maxSize) / width);
+                                width = maxSize;
+                            }
+                        } else {
+                            if (height > maxSize) {
+                                width = Math.round((width * maxSize) / height);
+                                height = maxSize;
+                            }
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        let result = canvas.toDataURL('image/jpeg', quality);
+                        if (result.length > 45000) {
+                            result = canvas.toDataURL('image/jpeg', 0.45);
+                        }
+                        resolve(result);
+                    };
+                    img.onerror = reject;
+                };
+                reader.onerror = reject;
+            });
+        }
+
+        async function handleCustomerAvatarUpload(event, mode) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            try {
+                showToast("Đang xử lý ảnh...", "info");
+                const compressedBase64 = await compressImage(file, 160, 0.72);
+                if (mode === 'new') {
+                    tempNewCustAvatar = compressedBase64;
+                    document.getElementById('new-cust-avatar-preview').innerHTML = `<img src="${compressedBase64}" class="w-full h-full object-cover">`;
+                } else {
+                    tempEditCustAvatar = compressedBase64;
+                    document.getElementById('edit-cust-avatar-preview').innerHTML = `<img src="${compressedBase64}" class="w-full h-full object-cover">`;
+                }
+                showToast("Đã chọn ảnh đại diện!", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Lỗi xử lý ảnh!", "error");
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        function removeCustomerAvatar() {
+            tempEditCustAvatar = '';
+            const c = customers.find(x => String(x.id) === String(currentCustomerId));
+            const initial = (c?.name?.trim().charAt(0) || 'K').toUpperCase();
+            document.getElementById('edit-cust-avatar-preview').innerHTML = `<span class="text-xl font-black">${initial}</span>`;
+            showToast("Đã xoá ảnh đại diện!", "info");
+        }
+
+        async function handleStoreLogoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            try {
+                showToast("Đang nén & lưu logo lên Sheet...", "info");
+                const compressedLogo = await compressImage(file, 200, 0.78);
+                await runGas('saveStoreLogoApi', compressedLogo);
+                storeLogo = compressedLogo;
+                renderStoreLogo();
+                showToast("Đã cập nhật logo cửa hàng!", "success");
+            } catch (err) {
+                console.error(err);
+                showToast("Lỗi khi lưu logo: " + err.message, "error");
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        async function removeStoreLogo() {
+            try {
+                await runGas('saveStoreLogoApi', '');
+                storeLogo = '';
+                renderStoreLogo();
+                showToast("Đã gỡ logo cửa hàng!", "info");
+            } catch (err) {
+                showToast("Lỗi khi gỡ logo!", "error");
+            }
+        }
+
+        function renderStoreLogo() {
+            const headerLogo = document.getElementById('store-logo-header');
+            const previewLogo = document.getElementById('store-logo-preview');
+            const printLogoBox = document.getElementById('p-store-logo-box');
+
+            if (storeLogo) {
+                const imgHtml = `<img src="${storeLogo}" class="w-full h-full object-cover">`;
+                headerLogo.innerHTML = imgHtml;
+                previewLogo.innerHTML = imgHtml;
+                printLogoBox.innerHTML = imgHtml;
+            } else {
+                headerLogo.innerHTML = 'TH';
+                previewLogo.innerHTML = 'TH';
+                printLogoBox.innerHTML = 'TH';
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-clay-charcoal text-white';
+            let icon = '🔔';
+            if (type === 'success') { bgClass = 'bg-clay-sage text-white'; icon = '✓'; }
+            if (type === 'error') { bgClass = 'bg-clay-peach text-white'; icon = '✕'; }
+            if (type === 'warning') { bgClass = 'bg-amber-600 text-white'; icon = '⚠️'; }
+
+            toast.className = `${bgClass} pointer-events-auto px-5 py-3 rounded-full shadow-lg flex items-center gap-2 text-xs font-bold transition-all duration-300 transform translate-y-3 opacity-0`;
+            toast.innerHTML = `<span class="text-sm font-black">${icon}</span><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            setTimeout(() => toast.classList.remove('translate-y-3', 'opacity-0'), 10);
+            setTimeout(() => {
+                toast.classList.add('translate-y-3', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function toggleModal(id) {
+            document.getElementById(id).classList.toggle('hidden');
+        }
+
+        function formatCurrencyInput(input) {
+            let value = input.value.replace(/\D/g, "");
+            if (value !== "") input.value = parseInt(value).toLocaleString('vi-VN');
+            else input.value = "";
+        }
+
+        function parseMoney(val) {
+            if (!val && val !== 0) return 0;
+            return parseFloat(val.toString().replace(/\./g, "").replace(/,/g, "").trim()) || 0;
+        }
+
+        function formatMoney(amount) {
+            return new Intl.NumberFormat('vi-VN').format(Math.abs(amount)) + 'đ';
+        }
+
+        function setViewMode(mode) {
+            currentViewMode = mode;
+            const btnCust = document.getElementById('tab-mode-customers');
+            const btnFam = document.getElementById('tab-mode-families');
+
+            if (mode === 'customers') {
+                btnCust.className = 'px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold text-clay-teal clay-pill-active transition-all flex items-center gap-2';
+                btnFam.className = 'px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold text-clay-muted hover:text-clay-charcoal transition-all flex items-center gap-2';
+            } else {
+                btnFam.className = 'px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold text-clay-teal clay-pill-active transition-all flex items-center gap-2';
+                btnCust.className = 'px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold text-clay-muted hover:text-clay-charcoal transition-all flex items-center gap-2';
+            }
+            renderMainView();
+        }
+
+        function setFilter(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                btn.className = 'filter-chip px-4 py-2 rounded-full font-bold text-clay-muted hover:text-clay-charcoal transition-all';
+            });
+            const activeBtn = document.getElementById(`filter-${type}`);
+            if (activeBtn) {
+                activeBtn.className = 'filter-chip px-4 py-2 rounded-full font-bold text-clay-teal clay-pill-active transition-all';
+            }
+            renderMainView();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            input.value = '';
+            document.getElementById('clear-search-btn').classList.add('hidden');
+            renderMainView();
+        }
+
+        async function saveBankSettings() {
+            const btn = document.getElementById('btn-save-bank');
+            btn.disabled = true;
+            const newBank = {
+                id: document.getElementById('bank-id').value.toUpperCase().trim(),
+                no: document.getElementById('bank-no').value.replace(/\s+/g, '').trim(),
+                name: document.getElementById('bank-name').value.toUpperCase().trim()
+            };
+            const newStoreCfg = {
+                customerWebUrl: document.getElementById('cfg-customer-web-url').value.trim().replace(/\/+$/, ''),
+                storeName: document.getElementById('cfg-store-name').value.trim() || 'Tạp Hoá Tiếng Hoa',
+                storePhone: document.getElementById('cfg-store-phone').value.trim(),
+                storeAddress: document.getElementById('cfg-store-address').value.trim(),
+                autoApproveWeb: document.getElementById('cfg-auto-approve').checked
+            };
+
+            try {
+                await runGas('saveBankSettingsApi', newBank, newStoreCfg);
+                bankInfo = newBank;
+                storeSettings = newStoreCfg;
+                toggleModal('bank-modal');
+                showToast("Đã lưu thông tin & cấu hình web lên Sheet!", "success");
+            } catch (err) {
+                showToast("Lỗi lưu cấu hình: " + err.message, "error");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function getWebPortalUrl_(paramStr) {
+            const base = (storeSettings.customerWebUrl || '').trim().replace(/\/+$/, '');
+            if (!base) {
+                showToast('Hãy dán Link Website Khách Hàng trong Cài đặt (⚙️) trước!', 'warning');
+                toggleModal('bank-modal');
+                return '';
+            }
+            return base + '/?' + paramStr;
+        }
+
+        function copyCustomerPortalLink() {
+            const c = customers.find(x => String(x.id) === String(currentCustomerId));
+            if (!c) return;
+            const url = getWebPortalUrl_('kh=' + encodeURIComponent(c.code));
+            if (!url) return;
+            navigator.clipboard.writeText(url).then(() => showToast('Đã sao chép link xem nợ cho ' + c.name, 'success'));
+        }
+
+        function openCustomerPortalLink() {
+            const c = customers.find(x => String(x.id) === String(currentCustomerId));
+            if (!c) return;
+            const url = getWebPortalUrl_('kh=' + encodeURIComponent(c.code));
+            if (url) window.open(url, '_blank');
+        }
+
+        function copyFamilyPortalLink() {
+            if (!currentFamilyName) return;
+            const slug = toAsciiSafe(currentFamilyName).toLowerCase().replace(/\s+/g, '-');
+            const url = getWebPortalUrl_('gd=' + encodeURIComponent(slug));
+            if (!url) return;
+            navigator.clipboard.writeText(url).then(() => showToast('Đã sao chép link hộ ' + currentFamilyName, 'success'));
+        }
+
+        function openFamilyPortalLink() {
+            if (!currentFamilyName) return;
+            const slug = toAsciiSafe(currentFamilyName).toLowerCase().replace(/\s+/g, '-');
+            const url = getWebPortalUrl_('gd=' + encodeURIComponent(slug));
+            if (url) window.open(url, '_blank');
+        }
+
+        function updatePendingBadge() {
+            const badge = document.getElementById('pending-badge');
+            if (!badge) return;
+            const count = (pendingPayments || []).filter(p => p.status === 'pending').length;
+            if (count > 0) {
+                badge.innerText = count;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function openPendingModal() {
+            const listEl = document.getElementById('pending-payments-list');
+            const pending = (pendingPayments || []).filter(p => p.status === 'pending');
+            if (pending.length === 0) {
+                listEl.innerHTML = '<div class="text-center py-8 text-xs font-bold text-clay-muted">Chưa có khách nào gửi xác nhận thanh toán mới.</div>';
+            } else {
+                listEl.innerHTML = pending.map(p => `
+                    <div class="clay-card rounded-2xl p-4 space-y-2">
+                        <div class="flex justify-between items-start gap-2">
+                            <div>
+                                <p class="font-extrabold text-sm text-clay-charcoal">${p.targetName} <span class="text-xs font-mono text-clay-teal">${p.targetCode}</span></p>
+                                <p class="text-[11px] text-clay-muted">Nội dung CK: <strong class="text-blue-600">${p.transferContent}</strong></p>
+                            </div>
+                            <p class="font-black text-base text-emerald-700">${formatMoney(p.amount)}</p>
+                        </div>
+                        <div class="flex gap-2 justify-end pt-1">
+                            <button onclick="resolvePendingPayment('${p.id}', 'reject')" class="px-3 py-1.5 rounded-full bg-stone-200 text-xs font-bold text-clay-charcoal">Từ chối</button>
+                            <button onclick="resolvePendingPayment('${p.id}', 'approve')" class="px-3.5 py-1.5 rounded-full bg-clay-sage text-white text-xs font-extrabold clay-btn">Đã nhận &amp; gạch nợ</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            toggleModal('pending-payments-modal');
+        }
+
+        async function resolvePendingPayment(payId, decision) {
+            try {
+                const res = await runGas('resolvePendingPaymentApi', payId, decision);
+                customers = res.customers || customers;
+                pendingPayments = res.pendingPayments || [];
+                updatePendingBadge();
+                renderMainView();
+                toggleModal('pending-payments-modal');
+                showToast(decision === 'approve' ? 'Đã gạch nợ thành công trên Google Sheets!' : 'Đã từ chối yêu cầu.', decision === 'approve' ? 'success' : 'info');
+            } catch (err) {
+                showToast('Lỗi xử lý: ' + err.message, 'error');
+            }
+        }
+
+        // =========================================================================
+        // LOGIC GIA ĐÌNH (NHÓM HỘ GIA ĐÌNH)
+        // =========================================================================
+        function buildFamilyGroups() {
+            const map = {};
+            customers.forEach(c => {
+                const famName = (c.family || '').trim();
+                if (!famName) return;
+                const key = famName.toLowerCase();
+                if (!map[key]) {
+                    map[key] = {
+                        name: famName,
+                        members: [],
+                        totalBalance: 0,
+                        owingCount: 0,
+                        txCount: 0
+                    };
+                }
+                map[key].members.push(c);
+                const bal = Number(c.balance) || 0;
+                map[key].totalBalance += bal;
+                if (bal > 0) map[key].owingCount++;
+                map[key].txCount += (c.history ? c.history.length : 0);
+            });
+            return Object.values(map);
+        }
+
+        function updateFamilyDatalist() {
+            const groups = buildFamilyGroups();
+            const dl = document.getElementById('family-suggestions');
+            if (!dl) return;
+            dl.innerHTML = groups
+                .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+                .map(g => `<option value="${g.name}">`)
+                .join('');
+        }
+
+        function openFamilyAssignModal(prefillFamily = '') {
+            const nameInput = document.getElementById('assign-family-name');
+            nameInput.value = prefillFamily || '';
+            document.getElementById('assign-member-search').value = '';
+            selectedAssignIds = new Set();
+
+            if (prefillFamily) {
+                const targetKey = prefillFamily.trim().toLowerCase();
+                customers.forEach(c => {
+                    if ((c.family || '').trim().toLowerCase() === targetKey) {
+                        selectedAssignIds.add(String(c.id));
+                    }
+                });
+            }
+
+            renderFamilyAssignList();
+            toggleModal('family-assign-modal');
+        }
+
+        function toggleAssignCheck(custId) {
+            const idStr = String(custId);
+            if (selectedAssignIds.has(idStr)) selectedAssignIds.delete(idStr);
+            else selectedAssignIds.add(idStr);
+            renderFamilyAssignList();
+        }
+
+        function renderFamilyAssignList() {
+            const container = document.getElementById('family-assign-list');
+            const search = document.getElementById('assign-member-search').value.toLowerCase().trim();
+            container.innerHTML = '';
+
+            const list = customers.filter(c =>
+                (c.name || '').toLowerCase().includes(search) ||
+                (c.family || '').toLowerCase().includes(search) ||
+                (c.phone && String(c.phone).includes(search))
+            );
+
+            if (list.length === 0) {
+                container.innerHTML = `<p class="text-center text-xs text-clay-muted py-6">Không có khách hàng phù hợp</p>`;
+                return;
+            }
+
+            list.forEach(c => {
+                const isChecked = selectedAssignIds.has(String(c.id));
+                const row = document.createElement('div');
+                row.className = `p-3 rounded-2xl border transition cursor-pointer flex items-center justify-between gap-3 ${isChecked ? 'bg-clay-tealLight/50 border-clay-teal' : 'bg-white border-stone-200/80 hover:bg-stone-50'}`;
+                row.onclick = () => toggleAssignCheck(c.id);
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-5 h-5 rounded-md flex items-center justify-center shrink-0 border ${isChecked ? 'bg-clay-teal border-clay-teal text-white' : 'bg-white border-stone-300'} text-xs font-black">
+                            ${isChecked ? '✓' : ''}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-extrabold text-sm text-clay-charcoal truncate">${c.name}</p>
+                            <div class="flex items-center gap-2 text-[10px] text-clay-muted">
+                                <span>${c.code}</span>
+                                ${c.family ? `<span class="px-2 py-0.5 rounded-full bg-clay-sageLight text-clay-sage font-bold">🏠 ${c.family}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <span class="text-xs font-black shrink-0 ${c.balance > 0 ? 'text-clay-peach' : 'text-clay-sage'}">${formatMoney(c.balance)}</span>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        async function saveFamilyAssignment() {
+            const familyName = document.getElementById('assign-family-name').value.trim();
+            if (!familyName) return showToast('Vui lòng nhập tên Gia đình!', 'warning');
+
+            const btn = document.getElementById('btn-save-family-assign');
+            btn.disabled = true;
+            const origText = btn.innerText;
+            btn.innerText = 'Đang lưu...';
+
+            const targetKey = familyName.toLowerCase();
+            // Những người mới được tick -> gán familyName
+            const toAssignIds = Array.from(selectedAssignIds);
+            // Những người trước đây thuộc gia đình này nhưng bị bỏ tick -> gỡ khỏi gia đình
+            const toRemoveIds = customers
+                .filter(c => (c.family || '').trim().toLowerCase() === targetKey && !selectedAssignIds.has(String(c.id)))
+                .map(c => String(c.id));
+
+            if (toAssignIds.length === 0 && toRemoveIds.length === 0) {
+                btn.disabled = false;
+                btn.innerText = origText;
+                return showToast('Vui lòng chọn ít nhất 1 thành viên!', 'warning');
+            }
+
+            try {
+                if (toAssignIds.length > 0) {
+                    await runGas('assignFamilyBatchApi', toAssignIds, familyName);
+                    customers.forEach(c => {
+                        if (selectedAssignIds.has(String(c.id))) c.family = familyName;
+                    });
+                }
+                if (toRemoveIds.length > 0) {
+                    await runGas('assignFamilyBatchApi', toRemoveIds, '');
+                    customers.forEach(c => {
+                        if (toRemoveIds.includes(String(c.id))) c.family = '';
+                    });
+                }
+
+                updateFamilyDatalist();
+                toggleModal('family-assign-modal');
+                setViewMode('families');
+                if (!document.getElementById('family-detail-view').classList.contains('hidden')) {
+                    const groups = buildFamilyGroups();
+                    const found = groups.find(g => g.name.toLowerCase() === targetKey);
+                    if (found) openFamilyDetail(found.name);
+                    else closeFamilyDetail();
+                }
+                showToast(`Đã cập nhật nhóm "${familyName}" lên Google Sheets!`, 'success');
+            } catch (err) {
+                showToast('Lỗi gộp gia đình: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = origText;
+            }
+        }
+
+        async function renameCurrentFamily() {
+            if (!currentFamilyName) return;
+            const newName = prompt('Nhập tên Gia đình mới:', currentFamilyName);
+            if (newName === null) return;
+            const cleanNew = newName.trim();
+            if (!cleanNew) return showToast('Tên gia đình không được để trống!', 'warning');
+
+            try {
+                await runGas('renameFamilyApi', currentFamilyName, cleanNew);
+                const oldKey = currentFamilyName.toLowerCase();
+                customers.forEach(c => {
+                    if ((c.family || '').trim().toLowerCase() === oldKey) {
+                        c.family = cleanNew;
+                    }
+                });
+                currentFamilyName = cleanNew;
+                updateFamilyDatalist();
+                renderMainView();
+                openFamilyDetail(cleanNew);
+                showToast('Đã đổi tên gia đình!', 'success');
+            } catch (err) {
+                showToast('Lỗi đổi tên gia đình: ' + err.message, 'error');
+            }
+        }
+
+        function jumpToCustomerFamily() {
+            const c = customers.find(x => String(x.id) === String(currentCustomerId));
+            if (!c || !c.family) return;
+            closeDetail();
+            setViewMode('families');
+            openFamilyDetail(c.family);
+        }
+
+        function openFamilyDetail(familyName) {
+            const groups = buildFamilyGroups();
+            const fam = groups.find(g => g.name.toLowerCase() === String(familyName).trim().toLowerCase());
+            if (!fam) {
+                closeFamilyDetail();
+                return;
+            }
+            currentFamilyName = fam.name;
+
+            document.getElementById('fam-detail-name').innerText = fam.name;
+            document.getElementById('fam-detail-subtitle').innerText = `${fam.members.length} thành viên • ${fam.owingCount} người còn nợ`;
+
+            const balEl = document.getElementById('fam-detail-balance');
+            balEl.innerText = (fam.totalBalance > 0 ? '+' : '') + formatMoney(fam.totalBalance);
+            balEl.className = `text-3xl sm:text-4xl font-black mt-2 tracking-tight ${fam.totalBalance > 0 ? 'text-clay-peach' : 'text-clay-sage'}`;
+
+            document.getElementById('fam-total-tx-badge').innerText = `${fam.txCount} giao dịch`;
+
+            // Sắp xếp thành viên nợ nhiều lên đầu
+            const sortedMembers = [...fam.members].sort((a, b) => (b.balance || 0) - (a.balance || 0));
+
+            // Cấp 2: Phân bổ nợ theo từng thành viên (ai nợ, nợ bao nhiêu trong tổng nợ gia đình)
+            const pillsBox = document.getElementById('fam-member-summary-pills');
+            pillsBox.innerHTML = '';
+            const totalPositiveDebt = sortedMembers.reduce((sum, m) => sum + Math.max(0, Number(m.balance) || 0), 0);
+
+            sortedMembers.forEach(m => {
+                const bal = Number(m.balance) || 0;
+                const pct = totalPositiveDebt > 0 && bal > 0 ? Math.round((bal / totalPositiveDebt) * 100) : 0;
+                const row = document.createElement('div');
+                row.className = 'bg-white/90 rounded-2xl p-3 border border-stone-200/70';
+                row.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-extrabold text-clay-charcoal truncate">${m.name}</span>
+                            ${bal > 0 ? `<span class="px-2 py-0.5 rounded-full bg-clay-peachLight text-clay-peach text-[10px] font-black">${pct}%</span>` : ''}
+                        </div>
+                        <span class="font-black shrink-0 ${bal > 0 ? 'text-clay-peach' : 'text-clay-sage'}">
+                            ${bal > 0 ? '+' + formatMoney(bal) : 'Đã trả hết (0đ)'}
+                        </span>
+                    </div>
+                    ${bal > 0 ? `
+                        <div class="w-full h-1.5 bg-stone-100 rounded-full overflow-hidden mt-2">
+                            <div class="h-full bg-clay-peach rounded-full transition-all" style="width: ${pct}%"></div>
+                        </div>
+                    ` : ''}
+                `;
+                pillsBox.appendChild(row);
+            });
+
+            // Cấp 3: Chi tiết từng thành viên đã nợ những gì
+            const breakdownBox = document.getElementById('fam-members-breakdown');
+            breakdownBox.innerHTML = '';
+
+            sortedMembers.forEach(m => {
+                const bal = Number(m.balance) || 0;
+                const initial = (m.name.trim().charAt(0) || 'K').toUpperCase();
+                const avatarHtml = m.avatar
+                    ? `<img src="${m.avatar}" class="w-10 h-10 rounded-2xl object-cover border border-stone-200 shrink-0">`
+                    : `<div class="w-10 h-10 rounded-2xl bg-[#E8EFE3] text-clay-sage flex items-center justify-center font-black text-sm shrink-0">${initial}</div>`;
+
+                const sortedTx = [...(m.history || [])].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+                let txHtml = '';
+                if (sortedTx.length === 0) {
+                    txHtml = `<p class="text-xs text-clay-muted italic py-2 px-1">Chưa có món nợ nào được ghi.</p>`;
+                } else {
+                    txHtml = sortedTx.map(h => {
+                        const isDebt = h.type === 'thu';
+                        return `
+                            <div class="flex items-center justify-between gap-3 py-2.5 px-3 rounded-2xl bg-[#FAF8F5] border border-stone-200/60">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black shrink-0 ${isDebt ? 'bg-clay-peachLight text-clay-peach' : 'bg-clay-sageLight text-clay-sage'}">
+                                        ${isDebt ? '▲' : '▼'}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-bold text-clay-charcoal truncate">${h.note || (isDebt ? 'Nợ hàng' : 'Thanh toán')}</p>
+                                        <p class="text-[10px] text-clay-muted">${h.date}</p>
+                                    </div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <p class="text-xs font-black ${isDebt ? 'text-clay-peach' : 'text-clay-sage'}">
+                                        ${isDebt ? '+' : '-'}${formatMoney(h.amount)}
+                                    </p>
+                                    <div class="flex gap-1.5 justify-end mt-0.5">
+                                        <button onclick="editTransactionAmount('${h.id}', '${m.id}')" class="text-[9px] font-extrabold text-clay-teal hover:underline">SỬA</button>
+                                        <span class="text-stone-300 text-[9px]">•</span>
+                                        <button onclick="deleteHistory('${h.id}', '${m.id}')" class="text-[9px] font-extrabold text-clay-peach hover:underline">XOÁ</button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                const memberCard = document.createElement('div');
+                memberCard.className = 'clay-card rounded-[2rem] p-4 sm:p-5 space-y-3';
+                memberCard.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-stone-100">
+                        <div class="flex items-center gap-3 min-w-0">
+                            ${avatarHtml}
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <h4 class="font-extrabold text-sm sm:text-base text-clay-charcoal truncate">${m.name}</h4>
+                                    <button onclick="openEditCustomerModal('${m.id}')" title="Sửa thành viên" class="text-clay-teal hover:text-clay-charcoal">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                    </button>
+                                </div>
+                                <span class="text-[10px] font-mono text-clay-muted">${m.code}${m.phone ? ' • ' + m.phone : ''}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-black text-sm sm:text-base mr-1 ${bal > 0 ? 'text-clay-peach' : 'text-clay-sage'}">
+                                ${bal > 0 ? '+' : ''}${formatMoney(bal)}
+                            </span>
+                            <button onclick="openTransactionModal('chi', '${m.id}')" class="px-2.5 py-1.5 rounded-full bg-clay-sageLight text-clay-sage text-[10px] font-black hover:opacity-80 transition">
+                                - Trả
+                            </button>
+                            <button onclick="openTransactionModal('thu', '${m.id}')" class="px-2.5 py-1.5 rounded-full bg-clay-peachLight text-clay-peach text-[10px] font-black hover:opacity-80 transition">
+                                + Nợ
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        ${txHtml}
+                    </div>
+                `;
+                breakdownBox.appendChild(memberCard);
+            });
+
+            document.getElementById('family-detail-view').classList.remove('hidden');
+        }
+
+        function closeFamilyDetail() {
+            currentFamilyName = null;
+            document.getElementById('family-detail-view').classList.add('hidden');
+            renderMainView();
+        }
+
+        // =========================================================================
+        // CRUD KHÁCH HÀNG & HIỂN THỊ DANH SÁCH CHÍNH
+        // =========================================================================
+        async function addCustomer() {
+            const name = document.getElementById('new-cust-name').value.trim();
+            if (!name) return showToast('Vui lòng nhập tên khách hàng', 'warning');
+
+            const btn = document.getElementById('btn-add-customer');
+            btn.disabled = true;
+            const origText = btn.innerText;
+            btn.innerText = 'Đang lưu...';
+
+            const newCust = {
+                id: String(Date.now()),
+                code: 'KH' + Math.floor(1000 + Math.random() * 9000),
+                name: name,
+                family: document.getElementById('new-cust-family').value.trim(),
+                avatar: tempNewCustAvatar || '',
+                phone: document.getElementById('new-cust-phone').value.trim(),
+                address: document.getElementById('new-cust-address').value.trim(),
+                note: document.getElementById('new-cust-note').value.trim(),
+                balance: 0,
+                history: []
+            };
+
+            try {
+                await runGas('addCustomerApi', newCust);
+                customers.unshift(newCust);
+                updateFamilyDatalist();
+                renderMainView();
+                toggleModal('customer-modal');
+
+                document.getElementById('new-cust-name').value = '';
+                document.getElementById('new-cust-family').value = '';
+                document.getElementById('new-cust-phone').value = '';
+                document.getElementById('new-cust-address').value = '';
+                document.getElementById('new-cust-note').value = '';
+                tempNewCustAvatar = '';
+                document.getElementById('new-cust-avatar-preview').innerHTML = `<svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`;
+
+                showToast(`Đã thêm khách hàng "${name}"`, "success");
+            } catch (err) {
+                showToast("Lỗi thêm khách hàng: " + err.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = origText;
+            }
+        }
+
+        function openEditCustomerModal(overrideCustId = null) {
+            if (overrideCustId) currentCustomerId = String(overrideCustId);
+            const c = customers.find(x => String(x.id) === String(currentCustomerId));
+            if (!c) return;
+            document.getElementById('edit-cust-name').value = c.name;
+            document.getElementById('edit-cust-family').value = c.family || '';
+            document.getElementById('edit-cust-phone').value = c.phone || '';
+            document.getElementById('edit-cust-address').value = c.address || '';
+            
+            tempEditCustAvatar = c.avatar || '';
+            const previewEl = document.getElementById('edit-cust-avatar-preview');
+            if (c.avatar) {
+                previewEl.innerHTML = `<img src="${c.avatar}" class="w-full h-full object-cover">`;
+            } else {
+                const initial = (c.name.trim().charAt(0) || 'K').toUpperCase();
+                previewEl.innerHTML = `<span class="text-xl font-black">${initial}</span>`;
+            }
+
+            toggleModal('edit-customer-modal');
+        }
+
+        async function updateCustomer() {
+            const c = customers.find(x => String(x.id) === String(currentCustomerId));
+            if (!c) return;
+            const newName = document.getElementById('edit-cust-name').value.trim();
+            if (!newName) return showToast("Tên không được bỏ trống!", "warning");
+
+            const btn = document.getElementById('btn-update-customer');
+            btn.disabled = true;
+            const origText = btn.innerText;
+            btn.innerText = 'Đang lưu...';
+
+            const updatedData = {
+                id: String(c.id),
+                name: newName,
+                family: document.getElementById('edit-cust-family').value.trim(),
+                phone: document.getElementById('edit-cust-phone').value.trim(),
+                address: document.getElementById('edit-cust-address').value.trim(),
+                avatar: tempEditCustAvatar || ''
+            };
+
+            try {
+                await runGas('updateCustomerApi', updatedData);
+                c.name = updatedData.name;
+                c.family = updatedData.family;
+                c.phone = updatedData.phone;
+                c.address = updatedData.address;
+                c.avatar = updatedData.avatar;
+
+                updateFamilyDatalist();
+                renderMainView();
+                toggleModal('edit-customer-modal');
+
+                if (!document.getElementById('detail-view').classList.contains('hidden')) {
+                    openDetail(currentCustomerId);
+                }
+                if (!document.getElementById('family-detail-view').classList.contains('hidden') && currentFamilyName) {
+                    const groups = buildFamilyGroups();
+                    const fam = groups.find(g => g.name.toLowerCase() === currentFamilyName.toLowerCase());
+                    if (fam) openFamilyDetail(fam.name);
+                    else closeFamilyDetail();
+                }
+
+                showToast("Cập nhật thông tin thành công!", "success");
+            } catch (err) {
+                showToast("Lỗi cập nhật: " + err.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = origText;
+            }
+        }
+
+        function renderMainView() {
+            let totalAll = 0;
+            let countDebtors = 0;
+            customers.forEach(c => {
+                totalAll += (Number(c.balance) || 0);
+                if (c.balance > 0) countDebtors++;
+            });
+
+            const familyGroups = buildFamilyGroups();
+            document.getElementById('grand-total').innerText = formatMoney(totalAll);
+            document.getElementById('kpi-debtors-count').innerText = countDebtors;
+            document.getElementById('kpi-families-count').innerText = familyGroups.length;
+            document.getElementById('tab-family-badge').innerText = familyGroups.length;
+            document.getElementById('customer-count').innerText = customers.length;
+
+            if (currentViewMode === 'families') {
+                renderFamilyList(familyGroups);
+            } else {
+                renderCustomerList();
+            }
+        }
+
+        function renderFamilyList(familyGroups) {
+            const list = document.getElementById('customer-list');
+            const searchInput = document.getElementById('search-input');
+            const search = searchInput.value.toLowerCase().trim();
+            const clearBtn = document.getElementById('clear-search-btn');
+
+            if (search) clearBtn.classList.remove('hidden');
+            else clearBtn.classList.add('hidden');
+
+            list.innerHTML = '';
+
+            let filtered = familyGroups.filter(f =>
+                f.name.toLowerCase().includes(search) ||
+                f.members.some(m =>
+                    (m.name || '').toLowerCase().includes(search) ||
+                    (m.phone && String(m.phone).includes(search))
+                )
+            );
+
+            if (currentFilter === 'debt') {
+                filtered = filtered.filter(f => f.totalBalance > 0);
+            } else if (currentFilter === 'clear') {
+                filtered = filtered.filter(f => f.totalBalance <= 0);
+            }
+
+            const sortVal = document.getElementById('sort-select').value;
+            if (sortVal === 'debt-desc') filtered.sort((a, b) => b.totalBalance - a.totalBalance);
+            else if (sortVal === 'debt-asc') filtered.sort((a, b) => a.totalBalance - b.totalBalance);
+            else if (sortVal === 'name-asc') filtered.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+
+            const emptyState = document.getElementById('empty-state');
+            const emptyTitle = document.getElementById('empty-state-title');
+            const emptyDesc = document.getElementById('empty-state-desc');
+            const emptyFamBtn = document.getElementById('empty-family-btn');
+
+            if (filtered.length === 0) {
+                emptyTitle.innerText = 'Chưa có nhóm Gia Đình nào';
+                emptyDesc.innerText = 'Bấm nút bên dưới để gộp các khách hàng chung một nhà vào chung 1 nhóm gia đình.';
+                emptyFamBtn.classList.remove('hidden');
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyFamBtn.classList.add('hidden');
+                emptyState.classList.add('hidden');
+            }
+
+            filtered.forEach(fam => {
+                const card = document.createElement('div');
+                card.className = 'clay-card rounded-[2rem] p-4 sm:p-5 hover:translate-y-[-2px] transition-all cursor-pointer active:scale-[0.99]';
+                card.onclick = () => openFamilyDetail(fam.name);
+
+                const sortedMembers = [...fam.members].sort((a, b) => (b.balance || 0) - (a.balance || 0));
+                const memberChips = sortedMembers.map(m => {
+                    const bal = Number(m.balance) || 0;
+                    return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${bal > 0 ? 'bg-clay-peachLight/70 text-clay-peach' : 'bg-stone-100 text-clay-muted'}">
+                        <span>${m.name}</span>
+                        ${bal > 0 ? `<span class="font-black">(${formatMoney(bal)})</span>` : ''}
+                    </span>`;
+                }).join('');
+
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center min-w-0 pr-2">
+                            <div class="w-12 h-12 rounded-[1.25rem] bg-clay-sageLight text-clay-sage flex items-center justify-center text-xl mr-3.5 shrink-0 shadow-inner">
+                                🏠
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-extrabold text-clay-charcoal text-base sm:text-lg leading-tight truncate">${fam.name}</h3>
+                                <p class="text-[11px] font-bold text-clay-muted mt-1">
+                                    ${fam.members.length} thành viên • <span class="${fam.owingCount > 0 ? 'text-clay-peach' : 'text-clay-sage'}">${fam.owingCount} người đang nợ</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="text-right shrink-0">
+                            <p class="font-black text-lg sm:text-xl tracking-tight ${fam.totalBalance > 0 ? 'text-clay-peach' : 'text-clay-sage'}">
+                                ${fam.totalBalance > 0 ? '+' : ''}${formatMoney(fam.totalBalance)}
+                            </p>
+                            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full mt-1 ${fam.totalBalance > 0 ? 'bg-clay-peachLight text-clay-peach' : 'bg-clay-sageLight text-clay-sage'}">
+                                ${fam.totalBalance > 0 ? 'Tổng nợ hộ' : 'Đã thanh toán'}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-3 border-t border-stone-100 flex flex-wrap gap-1.5">
+                        ${memberChips}
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function renderCustomerList() {
+            const list = document.getElementById('customer-list');
+            const searchInput = document.getElementById('search-input');
+            const search = searchInput.value.toLowerCase().trim();
+            const clearBtn = document.getElementById('clear-search-btn');
+            
+            if (search) clearBtn.classList.remove('hidden');
+            else clearBtn.classList.add('hidden');
+
+            list.innerHTML = '';
+            
+            let filtered = customers.filter(c => 
+                (c.name || '').toLowerCase().includes(search) || 
+                (c.code || '').toLowerCase().includes(search) ||
+                (c.family || '').toLowerCase().includes(search) ||
+                (c.phone && String(c.phone).includes(search))
+            );
+
+            if (currentFilter === 'debt') {
+                filtered = filtered.filter(c => c.balance > 0);
+            } else if (currentFilter === 'clear') {
+                filtered = filtered.filter(c => c.balance <= 0);
+            }
+
+            const sortVal = document.getElementById('sort-select').value;
+            if (sortVal === 'debt-desc') filtered.sort((a,b) => b.balance - a.balance);
+            else if (sortVal === 'debt-asc') filtered.sort((a,b) => a.balance - b.balance);
+            else if (sortVal === 'name-asc') filtered.sort((a,b) => a.name.localeCompare(b.name, 'vi'));
+
+            const emptyState = document.getElementById('empty-state');
+            document.getElementById('empty-state-title').innerText = 'Không tìm thấy khách hàng nào';
+            document.getElementById('empty-state-desc').innerText = 'Hãy thêm người mới hoặc điều chỉnh lại bộ lọc tìm kiếm.';
+            document.getElementById('empty-family-btn').classList.add('hidden');
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            const pastelAvatars = [
+                { bg: 'bg-[#E8EFE3]', text: 'text-[#6D8A62]' },
+                { bg: 'bg-[#DDEEEF]', text: 'text-[#487E80]' },
+                { bg: 'bg-[#FBECE6]', text: 'text-[#CB664B]' },
+                { bg: 'bg-[#F9F1DC]', text: 'text-[#9A7D33]' },
+                { bg: 'bg-[#ECE8F5]', text: 'text-[#72639B]' }
+            ];
+
+            filtered.forEach(c => {
+                const card = document.createElement('div');
+                card.className = 'clay-card rounded-[2rem] p-4 sm:p-5 flex items-center justify-between hover:translate-y-[-2px] transition-all cursor-pointer active:scale-[0.99]';
+                card.onclick = () => openDetail(c.id);
+
+                const initial = (c.name.trim().charAt(0) || 'K').toUpperCase();
+                const colorIdx = (c.name.charCodeAt(0) || 0) % pastelAvatars.length;
+                const pastel = pastelAvatars[colorIdx];
+
+                const avatarMarkup = c.avatar 
+                    ? `<img src="${c.avatar}" class="w-12 h-12 rounded-[1.25rem] object-cover mr-3.5 border border-stone-200 shrink-0">`
+                    : `<div class="w-12 h-12 rounded-[1.25rem] ${pastel.bg} ${pastel.text} flex items-center justify-center font-black text-lg mr-3.5 shrink-0 shadow-inner">${initial}</div>`;
+
+                card.innerHTML = `
+                    <div class="flex items-center min-w-0 pr-3">
+                        ${avatarMarkup}
+                        <div class="truncate">
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-extrabold text-clay-charcoal text-base leading-tight truncate">${c.name}</h3>
+                                ${c.balance > 1000000 ? '<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-clay-peachLight text-clay-peach uppercase shrink-0">Nợ cao</span>' : ''}
+                            </div>
+                            <div class="flex items-center gap-2 mt-1 flex-wrap">
+                                <span class="text-[10px] font-mono font-bold text-stone-500 bg-stone-100 px-2 py-0.5 rounded-md">${c.code}</span>
+                                ${c.family ? `<span class="text-[10px] font-extrabold text-clay-sage bg-clay-sageLight px-2 py-0.5 rounded-md">🏠 ${c.family}</span>` : ''}
+                                ${c.phone ? `
+                                    <a href="tel:${c.phone}" onclick="event.stopPropagation()" class="text-xs font-semibold text-clay-muted hover:text-clay-teal flex items-center gap-1">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                                        <span>${c.phone}</span>
+                                    </a>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-right shrink-0">
+                        <p class="font-black text-lg sm:text-xl tracking-tight ${c.balance > 0 ? 'text-clay-peach' : 'text-clay-sage'}">
+                            ${c.balance > 0 ? '+' : ''}${formatMoney(c.balance)}
+                        </p>
+                        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full mt-1 ${c.balance > 0 ? 'bg-clay-peachLight text-clay-peach' : 'bg-clay-sageLight text-clay-sage'}">
+                            ${c.balance > 0 ? 'Còn nợ' : 'Đã thanh toán'}
+                        </span>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function openDetail(id) {
+            currentCustomerId = String(id);
+            const c = customers.find(x => String(x.id) === String(id));
+            if (!c) return;
+
+            document.getElementById('detail-name').innerText = c.name;
+            document.getElementById('detail-code').innerText = c.code;
+            document.getElementById('detail-phone').innerText = c.phone ? `SĐT: ${c.phone}` : 'Chưa cập nhật SĐT';
+            document.getElementById('detail-address').innerText = c.address ? `Đ/c: ${c.address}` : 'Địa chỉ: Chưa có';
+
+            const famChip = document.getElementById('detail-family-chip');
+            if (c.family) {
+                famChip.innerText = `🏠 ${c.family}`;
+                famChip.classList.remove('hidden');
+            } else {
+                famChip.classList.add('hidden');
+            }
+            
+            const detailAvatarBox = document.getElementById('detail-avatar-box');
+            if (c.avatar) {
+                detailAvatarBox.innerHTML = `<img src="${c.avatar}" class="w-full h-full object-cover">`;
+            } else {
+                const initial = (c.name.trim().charAt(0) || 'K').toUpperCase();
+                detailAvatarBox.innerHTML = `<span class="text-base font-black">${initial}</span>`;
+            }
+
+            const balEl = document.getElementById('detail-balance');
+            balEl.innerText = formatMoney(c.balance);
+            balEl.className = `text-3xl sm:text-4xl font-black mt-1 tracking-tight ${c.balance > 0 ? 'text-clay-peach' : 'text-clay-sage'}`;
+
+            document.getElementById('history-badge-count').innerText = (c.history || []).length;
+            
+            renderHistory(c);
+            document.getElementById('detail-view').classList.remove('hidden');
+        }
+
+        function renderHistory(customer) {
+            const container = document.getElementById('detail-history');
+            container.innerHTML = '';
+            
+            if (!customer.history || customer.history.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 bg-white rounded-[2rem] border border-dashed border-stone-200">
+                        <p class="text-xs font-bold text-clay-muted">Chưa có giao dịch ghi nợ nào</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const sortedHistory = [...customer.history].sort((a,b) => new Date(b.date) - new Date(a.date));
+
+            sortedHistory.forEach((h) => {
+                const item = document.createElement('div');
+                item.className = 'clay-card rounded-[1.75rem] p-4 flex justify-between items-center';
+                
+                const isDebt = h.type === 'thu';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${isDebt ? 'bg-clay-peachLight text-clay-peach' : 'bg-clay-sageLight text-clay-sage font-black'}">
+                            ${isDebt ? '▲' : '▼'}
+                        </div>
+                        <div>
+                            <p class="font-bold text-clay-charcoal text-sm leading-snug">${h.note || (isDebt ? 'Nợ hàng' : 'Thanh toán')}</p>
+                            <p class="text-[11px] text-clay-muted font-medium mt-0.5">${h.date}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-black text-sm sm:text-base ${isDebt ? 'text-clay-peach' : 'text-clay-sage'}">
+                            ${isDebt ? '+' : '-'}${formatMoney(h.amount)}
+                        </p>
+                        <div class="flex gap-2 justify-end mt-1">
+                            <button onclick="editTransactionAmount('${h.id}')" class="text-[10px] font-extrabold text-clay-teal hover:underline">SỬA</button>
+                            <span class="text-stone-300 text-xs">•</span>
+                            <button onclick="deleteHistory('${h.id}')" class="text-[10px] font-extrabold text-clay-peach hover:underline">XOÁ</button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        async function editTransactionAmount(historyId, overrideCustId = null) {
+            const targetId = overrideCustId ? String(overrideCustId) : String(currentCustomerId);
+            const c = customers.find(x => String(x.id) === targetId);
+            if (!c) return;
+            const h = c.history.find(x => String(x.id) === String(historyId));
+            if (!h) return;
+
+            let newAmountStr = prompt("Nhập số tiền mới:", h.amount.toLocaleString('vi-VN'));
+            if (newAmountStr === null) return;
+            let newAmount = parseMoney(newAmountStr);
+            if (isNaN(newAmount) || newAmount <= 0) return showToast("Số tiền không hợp lệ!", "warning");
+
+            let newBalance = c.balance;
+            if (h.type === 'thu') newBalance -= h.amount;
+            else newBalance += h.amount;
+
+            if (h.type === 'thu') newBalance += newAmount;
+            else newBalance -= newAmount;
+
+            try {
+                await runGas('editTransactionApi', String(c.id), String(h.id), newAmount, newBalance);
+                h.amount = newAmount;
+                c.balance = newBalance;
+                renderMainView();
+                if (!document.getElementById('detail-view').classList.contains('hidden')) openDetail(targetId);
+                if (!document.getElementById('family-detail-view').classList.contains('hidden') && currentFamilyName) openFamilyDetail(currentFamilyName);
+                showToast("Đã sửa số tiền giao dịch!", "success");
+            } catch (err) {
+                showToast("Lỗi sửa giao dịch: " + err.message, "error");
+            }
+        }
+
+        function openTransactionModal(type, overrideCustId = null) {
+            if (overrideCustId) currentCustomerId = String(overrideCustId);
+            const customer = customers.find(c => String(c.id) === String(currentCustomerId));
+            if (!customer) return;
+
+            currentTransType = type;
+            const btn = document.getElementById('btn-save-trans');
+            const badge = document.getElementById('trans-badge');
+            document.getElementById('trans-target-name').innerText = `Khách hàng: ${customer.name}` + (customer.family ? ` (${customer.family})` : '');
+            
+            if (type === 'thu') {
+                badge.innerText = 'Ghi Nợ Hàng Mới (+)';
+                badge.className = 'px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-clay-peachLight text-clay-peach inline-block';
+                btn.className = 'w-2/3 py-4 rounded-full font-extrabold text-sm text-white bg-clay-peach hover:bg-[#d47459] clay-btn';
+            } else {
+                badge.innerText = 'Khách Trả Tiền (-)';
+                badge.className = 'px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-clay-sageLight text-clay-sage inline-block';
+                btn.className = 'w-2/3 py-4 rounded-full font-extrabold text-sm text-white bg-clay-sage hover:bg-[#7e9976] clay-btn';
+            }
+            
+            document.getElementById('trans-amount').value = "";
+            document.getElementById('trans-note').value = "";
+            document.getElementById('trans-date').valueAsDate = new Date();
+            
+            toggleModal('transaction-modal');
+            setTimeout(() => document.getElementById('trans-amount').focus(), 300);
+        }
+
+        async function saveTransaction() {
+            const amount = parseMoney(document.getElementById('trans-amount').value);
+            if (!amount) return showToast('Vui lòng nhập số tiền', 'warning');
+            
+            const customer = customers.find(c => String(c.id) === String(currentCustomerId));
+            if (!customer) return;
+
+            const btn = document.getElementById('btn-save-trans');
+            btn.disabled = true;
+            const origText = btn.innerText;
+            btn.innerText = 'Đang lưu...';
+
+            const newBalance = currentTransType === 'thu' 
+                ? (customer.balance + amount) 
+                : (customer.balance - amount);
+
+            const txObj = {
+                id: 'TX' + Date.now() + Math.floor(Math.random() * 1000),
+                type: currentTransType,
+                amount: amount,
+                note: document.getElementById('trans-note').value.trim() || (currentTransType === 'thu' ? 'Nợ hàng' : 'Thanh toán nợ'),
+                date: document.getElementById('trans-date').value
+            };
+
+            try {
+                await runGas('addTransactionApi', String(customer.id), txObj, newBalance);
+                customer.balance = newBalance;
+                if (!customer.history) customer.history = [];
+                customer.history.push(txObj);
+
+                renderMainView();
+                toggleModal('transaction-modal');
+
+                if (!document.getElementById('detail-view').classList.contains('hidden')) {
+                    openDetail(currentCustomerId);
+                }
+                if (!document.getElementById('family-detail-view').classList.contains('hidden') && currentFamilyName) {
+                    openFamilyDetail(currentFamilyName);
+                }
+
+                showToast("Đã lưu giao dịch lên Google Sheets!", "success");
+            } catch (err) {
+                showToast("Lỗi lưu giao dịch: " + err.message, "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = origText;
+            }
+        }
+
+        async function deleteHistory(historyId, overrideCustId = null) {
+            if(!confirm('Xoá giao dịch này khỏi lịch sử? Số dư sẽ được tính toán lại.')) return;
+            const targetId = overrideCustId ? String(overrideCustId) : String(currentCustomerId);
+            const c = customers.find(x => String(x.id) === targetId);
+            if (!c) return;
+            const hIndex = c.history.findIndex(h => String(h.id) === String(historyId));
+            if (hIndex === -1) return;
+
+            const h = c.history[hIndex];
+            let newBalance = c.balance;
+            if (h.type === 'thu') newBalance -= h.amount;
+            else newBalance += h.amount;
+
+            try {
+                await runGas('deleteTransactionApi', String(c.id), String(h.id), newBalance);
+                c.balance = newBalance;
+                c.history.splice(hIndex, 1);
+                renderMainView();
+                if (!document.getElementById('detail-view').classList.contains('hidden')) openDetail(targetId);
+                if (!document.getElementById('family-detail-view').classList.contains('hidden') && currentFamilyName) openFamilyDetail(currentFamilyName);
+                showToast("Đã xoá giao dịch!", "info");
+            } catch (err) {
+                showToast("Lỗi xoá giao dịch: " + err.message, "error");
+            }
+        }
+
+        async function deleteCustomer() {
+            const c = customers.find(x => String(x.id) === String(currentCustomerId));
+            if (!c) return;
+            if(!confirm(`Xác nhận xoá vĩnh viễn khách hàng "${c.name}"?`)) return;
+
+            try {
+                await runGas('deleteCustomerApi', String(c.id));
+                customers = customers.filter(x => String(x.id) !== String(currentCustomerId));
+                updateFamilyDatalist();
+                renderMainView();
+                closeDetail();
+                showToast("Đã xoá khách hàng khỏi Google Sheets!", "info");
+            } catch (err) {
+                showToast("Lỗi xoá khách hàng: " + err.message, "error");
+            }
+        }
+
+        function closeDetail() {
+            currentCustomerId = null;
+            document.getElementById('detail-view').classList.add('hidden');
+            renderMainView();
+        }
+
+        function exportToExcel() {
+            const data = customers
+                .filter(c => c.balance !== 0)
+                .map(c => ({
+                    "Mã KH": c.code, 
+                    "Tên khách hàng": c.name, 
+                    "Gia đình": c.family || '',
+                    "Số điện thoại": c.phone, 
+                    "Địa chỉ": c.address, 
+                    "Số nợ (VNĐ)": (c.balance || 0).toLocaleString('vi-VN'),
+                    "Ghi chú": c.note
+                }));
+
+            if (data.length === 0) {
+                showToast("Không có khách hàng nào đang nợ!", "warning");
+                return;
+            }
+
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "SoNo");
+            XLSX.writeFile(wb, `SoNo_TiengHoa_${new Date().toLocaleDateString().replace(/\//g, '-')}.xlsx`);
+            showToast("Đã xuất file Excel!", "success");
+        }
+
+        // =========================================================================
+        // TẠO MÃ QR CHUẨN VIETQR / NAPAS 247 EMVCO (CÓ CRC-16, KHÔNG LỖI CORS)
+        // =========================================================================
+        const BANK_BIN_MAP = {
+            'MB': '970422', 'MBB': '970422', 'MBBANK': '970422', 'QUANDOI': '970422',
+            'VCB': '970436', 'VIETCOMBANK': '970436',
+            'TCB': '970407', 'TECHCOMBANK': '970407',
+            'ICB': '970415', 'VTB': '970415', 'CTG': '970415', 'VIETINBANK': '970415',
+            'BIDV': '970418', 'BID': '970418',
+            'VBA': '970405', 'AGR': '970405', 'AGRIBANK': '970405', 'VBARD': '970405',
+            'ACB': '970416',
+            'VPB': '970432', 'VPBANK': '970432',
+            'TPB': '970423', 'TPBANK': '970423',
+            'STB': '970403', 'SAC': '970403', 'SACOMBANK': '970403',
+            'VIB': '970441',
+            'SHB': '970443',
+            'HDB': '970437', 'HDBANK': '970437',
+            'MSB': '970426',
+            'OCB': '970448',
+            'EIB': '970431', 'EXIMBANK': '970431',
+            'SEAB': '970440', 'SEABANK': '970440',
+            'LPB': '970449', 'LPBANK': '970449', 'LIENVIETPOSTBANK': '970449',
+            'ABB': '970425', 'ABBANK': '970425',
+            'BAB': '970409', 'BACABANK': '970409',
+            'NAB': '970428', 'NAMABANK': '970428',
+            'SCB': '970429',
+            'VAB': '970427', 'VIETABANK': '970427',
+            'BVB': '970438', 'BAOVIETBANK': '970438',
+            'PVB': '970412', 'PVCB': '970412', 'PVCOMBANK': '970412',
+            'NCB': '970419',
+            'KLB': '970452', 'KIENLONGBANK': '970452',
+            'DOB': '970406', 'DONGABANK': '970406', 'VIKKI': '970406',
+            'VIETBANK': '970433', 'VB': '970433',
+            'VCCB': '970454', 'VCAB': '970454', 'BVBANK': '970454', 'BANVIET': '970454',
+            'PGB': '970430', 'PGBANK': '970430',
+            'SGB': '970400', 'SAIGONBANK': '970400',
+            'OJB': '970414', 'OCEANBANK': '970414', 'MBV': '970414',
+            'GPB': '970408', 'GPBANK': '970408',
+            'CBB': '970444', 'CBBANK': '970444', 'VCBNEO': '970444',
+            'COOPBANK': '970446',
+            'SHBVN': '970424', 'SHINHAN': '970424',
+            'CAKE': '546034',
+            'UBANK': '546035',
+            'TIMO': '963388',
+            'IVB': '970434',
+            'VRB': '970421',
+            'PBVN': '970439', 'PUBLICBANK': '970439',
+            'HLBVN': '970442', 'HONGLEONG': '970442',
+            'HSBC': '458761',
+            'CIMB': '422589',
+            'KBANK': '668888',
+            'SCVN': '970410', 'STANDARDCHARTERED': '970410',
+            'WOORI': '970457', 'WRB': '970457',
+            'IBKHN': '970455', 'IBKHCM': '970456', 'IBK': '970456',
+            'KBHN': '970462', 'KBHCM': '970463',
+            'DBS': '796500',
+            'NHBHN': '801011', 'NONGHYUP': '801011',
+            'CITIBANK': '533948',
+            'UOB': '970458',
+            'MAFC': '970468',
+            'VBSP': '999888',
+            'VNPTMONEY': '971011',
+            'VIETTELMONEY': '971005'
+        };
+
+        function resolveBankBin(bankId) {
+            const raw = String(bankId || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+            if (/^\d{6}$/.test(raw)) return raw;
+            return BANK_BIN_MAP[raw] || '';
+        }
+
+        function updateBankHint() {
+            const val = document.getElementById('bank-id').value;
+            const hint = document.getElementById('bank-bin-hint');
+            if (!hint) return;
+            const bin = resolveBankBin(val);
+            if (!val.trim()) {
+                hint.innerText = 'Ví dụ: MB, VCB, TCB, ICB, BIDV, VBA, ACB...';
+                hint.className = 'text-[11px] text-clay-muted ml-2 mt-1 block';
+            } else if (bin) {
+                hint.innerText = `✓ Hợp lệ (Mã BIN NAPAS: ${bin})`;
+                hint.className = 'text-[11px] font-bold text-clay-sage ml-2 mt-1 block';
+            } else {
+                hint.innerText = '⚠️ Chưa nhận diện mã viết tắt (chọn từ danh sách hoặc nhập mã BIN 6 số)';
+                hint.className = 'text-[11px] font-bold text-clay-peach ml-2 mt-1 block';
+            }
+        }
+
+        function toAsciiSafe(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'D')
+                .replace(/[^a-zA-Z0-9 ]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function tlvField(id, value) {
+            const valStr = String(value || '');
+            const len = String(valStr.length).padStart(2, '0');
+            return id + len + valStr;
+        }
+
+        function crc16ccitt(str) {
+            let crc = 0xFFFF;
+            const bytes = new TextEncoder().encode(str);
+            for (let b = 0; b < bytes.length; b++) {
+                crc ^= (bytes[b] << 8);
+                for (let i = 0; i < 8; i++) {
+                    if (crc & 0x8000) {
+                        crc = ((crc << 1) ^ 0x1021) & 0xFFFF;
+                    } else {
+                        crc = (crc << 1) & 0xFFFF;
+                    }
+                }
+            }
+            return crc.toString(16).toUpperCase().padStart(4, '0');
+        }
+
+        function buildVietQRPayload(bin, accountNo, amount, content) {
+            const cleanBin = String(bin || '').trim();
+            const cleanAcc = String(accountNo || '').replace(/\s+/g, '').slice(0, 19);
+            const numAmount = Math.round(Number(amount) || 0);
+            const cleanContent = toAsciiSafe(content).slice(0, 25);
+
+            const beneficiary = tlvField('00', cleanBin) + tlvField('01', cleanAcc);
+            const merchantInfo = tlvField('00', 'A000000727') + tlvField('01', beneficiary) + tlvField('02', 'QRIBFTTA');
+
+            let payload = '';
+            payload += tlvField('00', '01');
+            payload += tlvField('01', numAmount > 0 ? '12' : '11');
+            payload += tlvField('38', merchantInfo);
+            payload += tlvField('53', '704');
+            if (numAmount > 0) {
+                payload += tlvField('54', String(numAmount));
+            }
+            payload += tlvField('58', 'VN');
+            if (cleanContent) {
+                payload += tlvField('62', tlvField('08', cleanContent));
+            }
+
+            const payloadWithCrcTag = payload + '6304';
+            return payloadWithCrcTag + crc16ccitt(payloadWithCrcTag);
+        }
+
+        function renderQrToDataUrl(qrText) {
+            return new Promise((resolve) => {
+                const tempDiv = document.createElement('div');
+                tempDiv.style.position = 'fixed';
+                tempDiv.style.left = '-9999px';
+                document.body.appendChild(tempDiv);
+
+                new QRCode(tempDiv, {
+                    text: qrText,
+                    width: 260,
+                    height: 260,
+                    colorDark: '#000000',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+
+                setTimeout(() => {
+                    const srcCanvas = tempDiv.querySelector('canvas');
+                    let dataUrl = '';
+                    if (srcCanvas) {
+                        const pad = 18;
+                        const outCanvas = document.createElement('canvas');
+                        outCanvas.width = srcCanvas.width + pad * 2;
+                        outCanvas.height = srcCanvas.height + pad * 2;
+                        const ctx = outCanvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+                        ctx.drawImage(srcCanvas, pad, pad);
+                        dataUrl = outCanvas.toDataURL('image/png');
+                    } else {
+                        const img = tempDiv.querySelector('img');
+                        dataUrl = img ? img.src : '';
+                    }
+                    tempDiv.remove();
+                    resolve(dataUrl);
+                }, 60);
+            });
+        }
+
+        async function generateQrBase64Safe(bankId, bankNo, amount, desc, accountName) {
+            const cleanNo = (bankNo || '').replace(/\s+/g, '');
+            const cleanAmount = Math.max(0, Math.round(Number(amount) || 0));
+            const bin = resolveBankBin(bankId);
+
+            if (bin && cleanNo) {
+                const payload = buildVietQRPayload(bin, cleanNo, cleanAmount, desc);
+                return await renderQrToDataUrl(payload);
+            }
+
+            try {
+                const serverDataUrl = await runGas('fetchVietQrFromServer', bankId, cleanNo, cleanAmount, desc, accountName);
+                if (serverDataUrl) return serverDataUrl;
+            } catch (e) {
+                console.warn('Server QR fallback error:', e);
+            }
+
+            return '';
+        }
+
+        function waitImgLoaded(imgEl) {
+            return new Promise((resolve) => {
+                if (!imgEl.src) return resolve();
+                if (imgEl.complete && imgEl.naturalWidth > 0) return resolve();
+                imgEl.onload = () => resolve();
+                imgEl.onerror = () => resolve();
+            });
+        }
+
+        // Chuẩn bị dữ liệu in cho 1 KHÁCH HÀNG LẺ
+        async function preparePrintData(custId) {
+            const c = customers.find(x => String(x.id) === String(custId));
+            if (!c) return false;
+
+            if (!bankInfo.id || !bankInfo.no) {
+                showToast("Chưa cấu hình tài khoản ngân hàng!", "warning");
+                toggleModal('bank-modal');
+                return false;
+            }
+
+            document.getElementById('p-receipt-type-badge').innerText = 'Phiếu Công Nợ';
+            document.getElementById('p-cust-label').innerText = 'Khách hàng';
+            document.getElementById('p-total-label').innerText = 'Tổng nợ cần thanh toán:';
+            document.getElementById('p-date-now').innerText = new Date().toLocaleString('vi-VN');
+            document.getElementById('p-cust-name').innerText = c.name;
+            document.getElementById('p-cust-code').innerText = c.code;
+            document.getElementById('p-cust-phone').innerText = c.phone || 'Không có SĐT';
+            document.getElementById('p-cust-address').innerText = c.address || '';
+            document.getElementById('p-final-total').innerText = formatMoney(c.balance);
+            document.getElementById('p-bank-name').innerText = bankInfo.id.toUpperCase();
+            document.getElementById('p-acc-no').innerText = bankInfo.no;
+            document.getElementById('p-acc-name').innerText = bankInfo.name;
+
+            const statusEl = document.getElementById('p-cust-status');
+            if (c.balance > 0) {
+                statusEl.innerText = 'Còn dư nợ';
+                statusEl.style.color = '#e11d48';
+            } else {
+                statusEl.innerText = 'Đã thanh toán';
+                statusEl.style.color = '#10b981';
+            }
+
+            const pCustAvatar = document.getElementById('p-cust-avatar-box');
+            if (c.avatar) {
+                pCustAvatar.innerHTML = `<img src="${c.avatar}" style="width: 100%; height: 100%; object-fit: cover;">`;
+            } else {
+                const initial = (c.name.trim().charAt(0) || 'K').toUpperCase();
+                pCustAvatar.innerHTML = initial;
+            }
+            
+            const rows = document.getElementById('p-history-rows');
+            rows.innerHTML = '';
+            
+            const sorted = [...(c.history || [])].sort((a,b) => new Date(a.date) - new Date(b.date));
+            if (sorted.length === 0) {
+                rows.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 16px; color: #94a3b8;">Chưa có giao dịch chi tiết</td></tr>`;
+            } else {
+                sorted.forEach(h => {
+                    rows.innerHTML += `<tr style="border-bottom: 1px solid #f1f5f9;">
+                        <td style="padding: 12px 18px; font-family: monospace; color: #64748b; font-size: 13px;">${h.date}</td>
+                        <td style="padding: 12px 18px; font-weight: 700; color: #0f172a; font-size: 13px;">${h.note}</td>
+                        <td style="padding: 12px 18px; text-align: right; font-weight: 800; color: #e11d48; font-size: 13px;">${h.type === 'thu' ? formatMoney(h.amount) : ''}</td>
+                        <td style="padding: 12px 18px; text-align: right; font-weight: 800; color: #10b981; font-size: 13px;">${h.type === 'chi' ? formatMoney(h.amount) : ''}</td>
+                    </tr>`;
+                });
+            }
+
+            const qrImg = document.getElementById('p-qr-code');
+            const desc = `TRA NO ${c.code}`;
+            const qrBase64 = await generateQrBase64Safe(bankInfo.id, bankInfo.no, c.balance, desc, bankInfo.name);
+            if (!qrBase64) {
+                showToast("Mã ngân hàng chưa đúng chuẩn VietQR! Hãy kiểm tra lại trong Cài đặt.", "warning");
+                return false;
+            }
+            qrImg.src = qrBase64;
+            await waitImgLoaded(qrImg);
+
+            return true;
+        }
+
+        // Chuẩn bị dữ liệu in GỘP CHO CẢ GIA ĐÌNH (Tổng nợ -> Từng thành viên -> Từng món hàng)
+        async function prepareFamilyPrintData(familyName) {
+            const groups = buildFamilyGroups();
+            const fam = groups.find(g => g.name.toLowerCase() === String(familyName).trim().toLowerCase());
+            if (!fam) return false;
+
+            if (!bankInfo.id || !bankInfo.no) {
+                showToast("Chưa cấu hình tài khoản ngân hàng!", "warning");
+                toggleModal('bank-modal');
+                return false;
+            }
+
+            const sortedMembers = [...fam.members].sort((a, b) => (b.balance || 0) - (a.balance || 0));
+
+            document.getElementById('p-receipt-type-badge').innerText = 'Phiếu Công Nợ Gia Đình';
+            document.getElementById('p-cust-label').innerText = 'Hộ Gia Đình';
+            document.getElementById('p-total-label').innerText = 'Tổng nợ cả gia đình:';
+            document.getElementById('p-date-now').innerText = new Date().toLocaleString('vi-VN');
+            document.getElementById('p-cust-name').innerText = fam.name;
+            document.getElementById('p-cust-code').innerText = 'GD-' + (toAsciiSafe(fam.name).replace(/\s+/g, '').toUpperCase().slice(0, 8) || 'HO');
+            document.getElementById('p-cust-phone').innerText = `${fam.members.length} thành viên (${fam.owingCount} người còn dư nợ)`;
+            document.getElementById('p-cust-address').innerText = 'Thành viên: ' + sortedMembers.map(m => `${m.name} (${formatMoney(m.balance)})`).join(', ');
+            document.getElementById('p-final-total').innerText = formatMoney(fam.totalBalance);
+            document.getElementById('p-bank-name').innerText = bankInfo.id.toUpperCase();
+            document.getElementById('p-acc-no').innerText = bankInfo.no;
+            document.getElementById('p-acc-name').innerText = bankInfo.name;
+
+            const statusEl = document.getElementById('p-cust-status');
+            if (fam.totalBalance > 0) {
+                statusEl.innerText = 'Còn dư nợ';
+                statusEl.style.color = '#e11d48';
+            } else {
+                statusEl.innerText = 'Đã thanh toán';
+                statusEl.style.color = '#10b981';
+            }
+
+            document.getElementById('p-cust-avatar-box').innerHTML = '🏠';
+
+            const rows = document.getElementById('p-history-rows');
+            rows.innerHTML = '';
+
+            let hasAnyRow = false;
+            sortedMembers.forEach(m => {
+                const memHistory = [...(m.history || [])].sort((a, b) => new Date(a.date) - new Date(b.date));
+                if (memHistory.length === 0 && (Number(m.balance) || 0) === 0) return;
+                hasAnyRow = true;
+
+                // Dòng tiêu đề phân tách từng thành viên
+                rows.innerHTML += `
+                    <tr style="background-color: #f1f5f9; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0;">
+                        <td colspan="2" style="padding: 10px 18px; font-weight: 900; color: #0f172a; font-size: 13px;">
+                            👤 ${m.name} <span style="font-weight: 600; color: #64748b; font-size: 11px;">(${m.code})</span>
+                        </td>
+                        <td colspan="2" style="padding: 10px 18px; text-align: right; font-weight: 900; font-size: 13px; color: ${m.balance > 0 ? '#e11d48' : '#10b981'};">
+                            Nợ riêng: ${formatMoney(m.balance)}
+                        </td>
+                    </tr>
+                `;
+
+                if (memHistory.length === 0) {
+                    rows.innerHTML += `<tr><td colspan="4" style="padding: 10px 18px; color: #94a3b8; font-style: italic; font-size: 12px;">Không có lịch sử chi tiết</td></tr>`;
+                } else {
+                    memHistory.forEach(h => {
+                        rows.innerHTML += `<tr style="border-bottom: 1px solid #f1f5f9;">
+                            <td style="padding: 10px 18px; font-family: monospace; color: #64748b; font-size: 12px;">${h.date}</td>
+                            <td style="padding: 10px 18px; font-weight: 700; color: #334155; font-size: 12px;">${h.note}</td>
+                            <td style="padding: 10px 18px; text-align: right; font-weight: 800; color: #e11d48; font-size: 12px;">${h.type === 'thu' ? formatMoney(h.amount) : ''}</td>
+                            <td style="padding: 10px 18px; text-align: right; font-weight: 800; color: #10b981; font-size: 12px;">${h.type === 'chi' ? formatMoney(h.amount) : ''}</td>
+                        </tr>`;
+                    });
+                }
+            });
+
+            if (!hasAnyRow) {
+                rows.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 16px; color: #94a3b8;">Chưa có giao dịch chi tiết trong gia đình</td></tr>`;
+            }
+
+            const qrImg = document.getElementById('p-qr-code');
+            const desc = `TRA NO GD ${toAsciiSafe(fam.name).slice(0, 14)}`;
+            const qrBase64 = await generateQrBase64Safe(bankInfo.id, bankInfo.no, fam.totalBalance, desc, bankInfo.name);
+            if (!qrBase64) {
+                showToast("Mã ngân hàng chưa đúng chuẩn VietQR! Hãy kiểm tra lại trong Cài đặt.", "warning");
+                return false;
+            }
+            qrImg.src = qrBase64;
+            await waitImgLoaded(qrImg);
+
+            return true;
+        }
+
+        async function printSummaryReceipt() {
+            const btn = document.getElementById('btn-print-receipt');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<span>Đang tạo QR...</span>`;
+            btn.disabled = true;
+
+            const ok = await preparePrintData(currentCustomerId);
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+
+            if (!ok) return;
+
+            const printSection = document.getElementById('print-summary-section');
+            printSection.classList.remove('hidden');
+
+            setTimeout(() => { 
+                window.print(); 
+                printSection.classList.add('hidden'); 
+            }, 250);
+        }
+
+        async function printFamilyReceipt() {
+            const btn = document.getElementById('btn-print-fam-receipt');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<span>Đang tạo...</span>`;
+            btn.disabled = true;
+
+            const ok = await prepareFamilyPrintData(currentFamilyName);
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+
+            if (!ok) return;
+
+            const printSection = document.getElementById('print-summary-section');
+            printSection.classList.remove('hidden');
+
+            setTimeout(() => {
+                window.print();
+                printSection.classList.add('hidden');
+            }, 250);
+        }
+
+        function addCanvasMultiPageToPdf(pdf, canvas) {
+            const imgData = canvas.toDataURL('image/png');
+            const pageWidth = pdf.internal.pageSize.getWidth();
+            const pageHeight = pdf.internal.pageSize.getHeight();
+            const pageMargin = 12;
+            const pdfWidth = pageWidth - (pageMargin * 2);
+            const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+            const usableHeight = pageHeight - 24;
+
+            let position = 12;
+            let heightLeft = pdfHeight;
+
+            pdf.addImage(imgData, 'PNG', pageMargin, position, pdfWidth, pdfHeight);
+            heightLeft -= usableHeight;
+
+            while (heightLeft > 5) {
+                position = heightLeft - pdfHeight + 12;
+                pdf.addPage();
+                pdf.addImage(imgData, 'PNG', pageMargin, position, pdfWidth, pdfHeight);
+                heightLeft -= usableHeight;
+            }
+        }
+
+        async function exportSingleFamilyPDF() {
+            if (!currentFamilyName) return;
+            const btn = document.getElementById('btn-pdf-fam-receipt');
+            const origText = btn.innerHTML;
+            btn.innerHTML = `<span>Đang xuất...</span>`;
+            btn.disabled = true;
+
+            const { jsPDF } = window.jspdf;
+            const printSection = document.getElementById('print-summary-section');
+            const captureArea = document.getElementById('capture-area');
+
+            printSection.style.position = 'fixed';
+            printSection.style.left = '0';
+            printSection.style.top = '0';
+            printSection.style.zIndex = '-9999';
+            printSection.style.opacity = '1';
+            printSection.classList.remove('hidden');
+
+            try {
+                if (document.fonts) await document.fonts.ready;
+                const ok = await prepareFamilyPrintData(currentFamilyName);
+                if (!ok) return;
+                await new Promise(r => setTimeout(r, 120));
+
+                const canvas = await html2canvas(captureArea, {
+                    scale: 3,
+                    useCORS: true,
+                    allowTaint: true,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    windowWidth: 700
+                });
+
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                addCanvasMultiPageToPdf(pdf, canvas);
+
+                const now = new Date();
+                const dateStr = `${now.getDate()}-${now.getMonth() + 1}-${now.getFullYear()}`;
+                pdf.save(`Phieu_Gia_Dinh_${currentFamilyName}_${dateStr}.pdf`);
+                showToast('Đã tải về PDF Phiếu Công Nợ Gia Đình!', 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi xuất PDF gia đình!', 'error');
+            } finally {
+                printSection.classList.add('hidden');
+                printSection.style.position = '';
+                printSection.style.zIndex = '';
+                printSection.style.left = '';
+                printSection.style.top = '';
+                btn.innerHTML = origText;
+                btn.disabled = false;
+            }
+        }
+
+        async function exportAllReceiptsPDF() {
+            const debtCustomers = customers.filter(c => c.balance > 0);
+            if (debtCustomers.length === 0) return showToast("Không có khách hàng nào đang nợ!", "warning");
+            if (!bankInfo.id || !bankInfo.no) {
+                showToast("Vui lòng cấu hình tài khoản ngân hàng trước!", "warning");
+                return toggleModal('bank-modal');
+            }
+
+            const btn = document.getElementById('btn-export-all-pdf');
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>`;
+            btn.disabled = true;
+
+            const zip = new JSZip();
+            const now = new Date();
+            const dateStr = `${now.getDate()}-${now.getMonth() + 1}-${now.getFullYear()}`;
+            const folderName = `Phieu_No_${dateStr}`;
+            const folder = zip.folder(folderName);
+
+            folder.file("du_lieu_so_no.json", JSON.stringify(customers));
+            if (storeLogo) folder.file("store_logo.txt", storeLogo);
+
+            const { jsPDF } = window.jspdf;
+            const printSection = document.getElementById('print-summary-section');
+            const captureArea = document.getElementById('capture-area');
+            
+            printSection.style.position = 'fixed';
+            printSection.style.left = '0';
+            printSection.style.top = '0';
+            printSection.style.zIndex = '-9999';
+            printSection.style.opacity = '1';
+            printSection.classList.remove('hidden');
+
+            try {
+                showToast(`Đang tạo PDF siêu nét cho ${debtCustomers.length} khách nợ...`, "info");
+                if (document.fonts) await document.fonts.ready;
+
+                for (let cust of debtCustomers) {
+                    const ok = await preparePrintData(cust.id);
+                    if (!ok) {
+                        throw new Error("Mã ngân hàng chưa hợp lệ, vui lòng kiểm tra lại trong Cài đặt!");
+                    }
+                    await new Promise(r => setTimeout(r, 120));
+
+                    const canvas = await html2canvas(captureArea, {
+                        scale: 3,
+                        useCORS: true,
+                        allowTaint: true,
+                        backgroundColor: '#ffffff',
+                        logging: false,
+                        windowWidth: 700
+                    });
+
+                    const pdf = new jsPDF('p', 'mm', 'a4');
+                    addCanvasMultiPageToPdf(pdf, canvas);
+                    
+                    const fileName = `${cust.name} - ${dateStr}.pdf`;
+                    const pdfBlob = pdf.output('blob');
+                    folder.file(fileName, pdfBlob);
+                }
+
+                // Xuất thêm thư mục Phiếu Công Nợ Gia Đình cho các hộ đang nợ
+                const debtFamilies = buildFamilyGroups().filter(f => f.totalBalance > 0);
+                if (debtFamilies.length > 0) {
+                    const famFolder = folder.folder('Phieu_Gia_Dinh');
+                    for (let fam of debtFamilies) {
+                        const ok = await prepareFamilyPrintData(fam.name);
+                        if (!ok) continue;
+                        await new Promise(r => setTimeout(r, 120));
+                        const canvas = await html2canvas(captureArea, {
+                            scale: 3,
+                            useCORS: true,
+                            allowTaint: true,
+                            backgroundColor: '#ffffff',
+                            logging: false,
+                            windowWidth: 700
+                        });
+                        const pdf = new jsPDF('p', 'mm', 'a4');
+                        addCanvasMultiPageToPdf(pdf, canvas);
+                        famFolder.file(`Gia_Dinh_${fam.name} - ${dateStr}.pdf`, pdf.output('blob'));
+                    }
+                }
+
+                const zipContent = await zip.generateAsync({ type: "blob" });
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(zipContent);
+                link.download = `${folderName}.zip`;
+                link.click();
+                showToast("Đã đóng gói và tải về file .ZIP siêu nét!", "success");
+
+            } catch (error) {
+                console.error(error);
+                showToast(error.message || "Có lỗi xảy ra khi tạo PDF!", "error");
+            } finally {
+                printSection.classList.add('hidden');
+                printSection.style.position = '';
+                printSection.style.zIndex = '';
+                printSection.style.left = '';
+                printSection.style.top = '';
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+            }
+        }
+
+        async function handleZipImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            try {
+                const zip = new JSZip();
+                const contents = await zip.loadAsync(file);
+                
+                let jsonFile = null;
+                let logoFile = null;
+
+                for (let filePath in contents.files) {
+                    if (filePath.endsWith("du_lieu_so_no.json") || filePath.endsWith("backup_data.json")) {
+                        jsonFile = contents.files[filePath];
+                    }
+                    if (filePath.endsWith("store_logo.txt")) {
+                        logoFile = contents.files[filePath];
+                    }
+                }
+
+                let importedLogo = '';
+                if (logoFile) {
+                    importedLogo = await logoFile.async("text");
+                }
+
+                if (jsonFile) {
+                    const textData = await jsonFile.async("text");
+                    const restoredCustomers = JSON.parse(textData);
+
+                    if (Array.isArray(restoredCustomers) && restoredCustomers.length > 0) {
+                        let totalDebt = restoredCustomers.reduce((sum, c) => sum + (c.balance || 0), 0);
+                        const confirmMsg = `Tìm thấy dữ liệu gốc trong file ZIP:\n- Số lượng: ${restoredCustomers.length} khách\n- Tổng nợ: ${formatMoney(totalDebt)}\n\nĐồng ý nạp lại toàn bộ dữ liệu này lên Google Sheets không? (Dữ liệu cũ trên Sheet sẽ được ghi đè)`;
+                        
+                        if (confirm(confirmMsg)) {
+                            showToast("Đang đồng bộ dữ liệu lên Google Sheets...", "info");
+                            const res = await runGas('importAllDataApi', restoredCustomers, importedLogo);
+                            customers = res.customers || [];
+                            storeLogo = res.storeLogo || storeLogo;
+                            renderStoreLogo();
+                            updateFamilyDatalist();
+                            renderMainView();
+                            showToast("Đã nạp dữ liệu lên Google Sheets thành công!", "success");
+                            return;
+                        }
+                    }
+                } else {
+                    showToast("Không tìm thấy dữ liệu hợp lệ trong file ZIP!", "error");
+                }
+
+            } catch (err) {
+                console.error(err);
+                showToast("Lỗi khi nhập file .ZIP: " + (err.message || err), "error");
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadInitialData(true);
+        });
+    </script>
+</body>
+</html>
